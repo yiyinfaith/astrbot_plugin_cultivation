@@ -39,7 +39,7 @@ class PlayerHandlers:
             "",
             "【基础与修炼】",
             "• 修仙注册 — 踏入仙途开启修行",
-            "• 修仙状态 — 查看境界、属性、战力与状态",
+            "• 修仙状态 — 境界、修为、灵石、装备、增益、灵田、今日次数与冷却一页看全",
             "• 修仙签到 — 每日签到领灵石与修为",
             "• 修仙闭关 / 修仙出关 — 挂机吐纳修炼",
             "• 修仙突破信息 / 修仙突破 [破境丹] — 查看并尝试破境",
@@ -52,20 +52,21 @@ class PlayerHandlers:
             "",
             "【随身灵田】",
             "• 修仙灵田 [@道友] — 查看自己或偷看群友药园（返回 2.5D 土地图）",
-            "• 修仙种子 / 修仙买种子 <名> [数] — 逛种子铺与买种子",
+            "• 修仙种子 — 逛种子铺（用「修仙购买 <种子名> [数]」购买）",
             "• 修仙种植 <名> [数] / 修仙收获 — 播种与一键丰收",
             "• 修仙除虫 [@道友] / 修仙铲除 — 清噬灵虫与翻土清枯",
             "• 修仙开垦灵田 / 修仙改良灵土 — 扩地与升级土质（升级瞬熟灵草）",
             "• 修仙浇水 @道友 / 修仙偷菜 @道友 — 施灵雨互助与顺手牵羊",
-            "• 修仙服用灵草 <名> [数] / 修仙出售灵草 <名|全部> [数]",
+            "• 修仙出售灵草 <名|全部> [数] — 按全价卖灵草",
             "• 修仙灵草 — 灵草速览（单价、修为与锁定状态）",
             "",
             "【商店、丹道与背包】",
-            "• 修仙商店 [丹药|兵器|百宝] / 修仙购买 <名> [数]",
-            "• 修仙丹药 / 修仙服丹 <名> [数]",
+            "• 修仙商店 [丹药|兵器|百宝] / 修仙购买 <名> [数] — 商店货物与种子统一购买",
+            "• 修仙使用 <名> [数] — 服丹、装备、换背包、吃灵草、种种子",
             "• 修仙丹方 / 修仙炼丹 <丹名> [次数]",
-            "• 修仙装备栏 / 修仙装备 <名> / 修仙卸下 <部位|名>",
-            "• 修仙背包 [页码] / 修仙换戒 <名> / 修仙出售 <名> [数] / 修仙丢弃 <名> [数]",
+            "• 修仙卸下 <部位|名> — 卸下兵器、防具或功法",
+            "• 修仙背包 [页码] — 物品、丹药与身上装备一个背包看全部",
+            "• 修仙出售 <名> [数] / 修仙丢弃 <名> [数]",
             "• 修仙搜索 <关键词> / 修仙物品信息 <名> — 查任意物品、丹药、灵草、种子",
             "• 修仙锁定 [名] / 修仙解锁 <名> — 锁住的物品不会被出售、丢弃或赠送",
             "• 修仙赠予 @道友 <名> [数] — 直接送达对方背包",
@@ -101,67 +102,162 @@ class PlayerHandlers:
         yield event.plain_result(reply)
 
     async def handle_status(self, event):
+        """修士玉简：境界、资源、行动、属性、装备、背包、增益、灵田、今日次数与冷却一页看全。"""
         uid = str(event.get_sender_id())
         player = await self.p.db.get_player(uid)
         if not player:
             yield event.plain_result("你尚未入道，请先发送「修仙注册」。")
             return
 
-        cd = await self.p.db.get_user_cd(uid)
+        db, cm, now = self.p.db, self.p.config_manager, int(time.time())
+        day = today_str()
+        cd = await db.get_user_cd(uid)
         eq_items = self.p.equipment_mgr.get_equipped_items(player)
         mults = self.p.pill_mgr.get_active_multipliers(player)
         attrs = player.get_total_attributes(eq_items, mults)
         power = player.get_combat_power(eq_items, mults)
-        req_exp = player.get_required_exp(self.p.config_manager)
+        req_exp = player.get_required_exp(cm)
         speed = self.p.cultivation_mgr.get_root_speed(player.spiritual_root)
-        async with self.p.db.transaction():
-            profile = await self.p.db.get_or_create_farm_profile(uid, self.p.farm_mgr.initial_plots)
-        soil = self.p.config_manager.get_soil_level(profile.soil_level)
+        bt = self.p.breakthrough_mgr.get_breakthrough_info(player)
+        rank, total = await db.get_realm_rank(player.level_index, player.experience, int(player.ascension or 0))
+        async with db.transaction():
+            snap = await self.p.farm_mgr.build_farm_snapshot(uid)
 
-        status_text = UserStatus.get_name(cd.type)
-        if cd.type == UserStatus.CULTIVATING and player.cultivation_start_time > 0:
-            elapsed = max(0, int(time.time()) - player.cultivation_start_time)
-            status_text = f"闭关中（已闭关 {format_duration(elapsed)}）"
-        elif cd.type == UserStatus.ADVENTURING:
-            left = max(0, cd.scheduled_time - int(time.time()))
-            mname = cd.extra_data.get("map_name", "历练地")
-            status_text = f"历练中·{mname}（{'可结算' if left == 0 else '剩 ' + format_duration(left)}）"
-
-        exp_line = f"{player.experience:,} / {req_exp:,}" if req_exp > 0 else f"{player.experience:,}（已达巅峰）"
-        buffs = []
-        if player.has_resurrection_pill:
-            buffs.append("回生护魂")
-        if player.has_debuff_shield:
-            buffs.append("定魂护盾")
-        if player.level_up_rate > 0:
-            buffs.append(f"破境保底+{player.level_up_rate}%")
-        now_ts = int(time.time())
-        for eff in player.get_active_pill_effects():
-            left = int(eff.get("expires_at", 0)) - now_ts
-            if left > 0:
-                buffs.append(f"{eff.get('name', '丹药')}（{format_duration(left)}）")
-        gains = player.get_permanent_pill_gains()
-        if float(gains.get("_limit_bonus", 0) or 0) > 0:
-            buffs.append(f"潜能+{float(gains['_limit_bonus']):.0%}")
-        if float(gains.get("_death_protect", 1.0) or 1.0) < 1.0:
-            buffs.append(f"跌境概率×{float(gains['_death_protect']):.0%}")
-        level_text = player.get_level(self.p.config_manager)
+        # —— 境界与修为 ——
+        level_text = player.get_level(cm)
         if int(player.ascension or 0) > 0:
             level_text = f"{player.ascension}转·{level_text}"
+        if bt.get("maxed"):
+            need = self.p.cultivation_mgr.ascension_exp_required(player.cultivation_type)
+            exp_line = f"修为：{player.experience:,}（已登绝巅，飞升进度 {min(1.0, player.experience / max(1, need)):.0%}）"
+        elif req_exp > 0:
+            pct = min(1.0, player.experience / max(1, req_exp))
+            ready = "，✅可突破" if player.experience >= req_exp else ""
+            exp_line = f"修为：{player.experience:,} / {req_exp:,}（{pct:.0%}{ready}）｜突破成功率 {bt['total_rate']:.0%}"
+        else:
+            exp_line = f"修为：{player.experience:,}"
+
+        # —— 当前行动 ——
+        if cd.type == UserStatus.CULTIVATING and player.cultivation_start_time > 0:
+            elapsed = max(0, now - player.cultivation_start_time)
+            cap_min = self.p.cultivation_mgr.get_max_cultivation_minutes(player.level_index)
+            full = "，已达计息上限，建议出关" if elapsed // 60 >= cap_min else ""
+            doing = f"闭关中（已 {format_duration(elapsed)}，计息上限 {format_duration(cap_min * 60)}{full}）"
+        elif cd.type == UserStatus.ADVENTURING:
+            left = max(0, cd.scheduled_time - now)
+            mname = cd.extra_data.get("map_name", "历练地")
+            doing = f"历练中·{mname}（{'✅可结算' if left == 0 else '剩 ' + format_duration(left)}）"
+        else:
+            doing = UserStatus.get_name(cd.type)
+
+        # —— 装备与背包 ——
+        techs = player.get_techniques_list()
+        ring_items = player.get_storage_ring_items()
+        pills = player.get_pills_inventory()
+        cap = self.p.ring_mgr.get_capacity(player)
+        profile = await db.get_or_create_farm_profile(uid, self.p.farm_mgr.initial_plots)
+
+        # —— 增益与护持 ——
+        effect_labels = {
+            "exp_mult": "修炼", "physical_damage": "物伤", "magic_damage": "法伤",
+            "physical_defense": "物防", "magic_defense": "法防",
+            "all_attack": "全攻击", "all_defense": "全防御", "breakthrough_bonus": "破境",
+        }
+        buffs, debuffs = [], []
+        for eff in player.get_active_pill_effects():
+            left = int(eff.get("expires_at", 0)) - now
+            if left <= 0:
+                continue
+            etype, val = eff.get("type", ""), float(eff.get("value", 0) or 0)
+            delta = val if etype == "breakthrough_bonus" else val - 1.0
+            label = effect_labels.get(etype, "")
+            text = f"{eff.get('name', '丹药')}·{label}{delta:+.0%}（{format_duration(left)}）" if label else eff.get("name", "丹药")
+            (debuffs if delta < 0 else buffs).append(text)
+        guards = []
+        if player.has_resurrection_pill:
+            guards.append("回生护魂")
+        if player.has_debuff_shield:
+            guards.append("定魂护盾（挡一次毒丹/走火入魔）")
+        if player.level_up_rate > 0:
+            guards.append(f"破境保底 +{player.level_up_rate}%")
+        gains = player.get_permanent_pill_gains()
+        if float(gains.get("_limit_bonus", 0) or 0) > 0:
+            guards.append(f"潜能 +{float(gains['_limit_bonus']):.0%}")
+        if float(gains.get("_death_protect", 1.0) or 1.0) < 1.0:
+            guards.append(f"跌境概率 ×{float(gains['_death_protect']):.0%}")
+        perm_kinds = [k for k, v in gains.items() if not str(k).startswith("_") and v]
+
+        # —— 今日次数与冷却 ——
+        from ..managers.combat_manager import CombatManager
+        from ..managers.dual_cultivation_manager import DualCultivationManager
+        from .inventory_handlers import InventoryHandlers
+
+        st = self.p.settings
+        water_used, steal_used = await db.get_farm_daily(uid, day)
+        duel_reward = await db.get_daily_counter(uid, "duel_reward", day)
+        defend_loss = await db.get_daily_counter(uid, "duel_defend_loss", day)
+        gift_used = await db.get_daily_counter(uid, "gift_send", day)
+        poison_used = await db.get_daily_counter(uid, "poison_cast", day)
+        pest_used = await db.get_daily_counter(uid, "pest_help", day)
+        today_bits = [
+            f"签到 {'✅' if player.last_check_in_date == day else '❌未签'}",
+            f"决斗奖励 {duel_reward}/{CombatManager.DAILY_DUEL_REWARD_LIMIT}",
+            f"被击败 {defend_loss}/{CombatManager.DAILY_DEFEND_LOSS_LIMIT}",
+            f"浇水 {water_used}/{st.farm_daily_water_limit}",
+            f"偷菜 {steal_used}/{st.farm_daily_steal_limit}",
+            f"帮除虫 {pest_used}/{st.farm_daily_pest_reward_limit}",
+            f"赠予 {gift_used}/{InventoryHandlers.DAILY_GIFT_LIMIT}",
+            f"施毒 {poison_used}/{InventoryHandlers.DAILY_POISON_LIMIT}",
+        ]
+        cds = []
+        last_duel, _ = await db.get_combat_cooldown(uid)
+        if now - last_duel < CombatManager.DUEL_COOLDOWN:
+            cds.append(f"决斗 {format_duration(CombatManager.DUEL_COOLDOWN - (now - last_duel))}")
+        last_dual = await db.get_last_dual_time(uid)
+        if now - last_dual < DualCultivationManager.COOLDOWN_SECONDS:
+            cds.append(f"双修 {format_duration(DualCultivationManager.COOLDOWN_SECONDS - (now - last_dual))}")
+        adv_cd = await db.get_adventure_cooldown(uid)
+        if adv_cd > now:
+            cds.append(f"历练休整 {format_duration(adv_cd - now)}")
+        dual_req = await db.get_latest_dual_request(uid)
 
         lines = [
             f"📜 【修士玉简 · {player.user_name}】",
-            f"境界：{level_text}",
-            f"灵根：{player.spiritual_root}（{speed:.2f}x）",
-            f"状态：{status_text}",
-            f"修为：{exp_line}",
-            f"灵石：{player.gold:,}｜综合战力：{power:,}",
-            f"灵气：{attrs['max_spiritual_qi']:,}｜气血：{attrs['max_blood_qi']:,}",
-            f"攻防：法伤 {attrs['magic_damage']} / 物伤 {attrs['physical_damage']}｜法防 {attrs['magic_defense']} / 物防 {attrs['physical_defense']}",
-            f"神识：{attrs['mental_power']}｜药园：{profile.unlocked_plots}块{soil['name']}",
+            f"境界：{level_text}｜全服第 {rank}/{total} 名",
+            exp_line,
+            f"灵根：{player.spiritual_root}（修炼 {speed:.2f}x）｜战力：{power:,}",
+            f"灵石：{player.gold:,}",
+            f"当前：{doing}",
+            "",
+            "【属性】",
+            f"灵气 {attrs['max_spiritual_qi']:,}｜气血 {attrs['max_blood_qi']:,}｜神识 {attrs['mental_power']:,}",
+            f"法伤 {attrs['magic_damage']:,}｜物伤 {attrs['physical_damage']:,}｜法防 {attrs['magic_defense']:,}｜物防 {attrs['physical_defense']:,}",
+            "",
+            "【装备】",
+            f"兵器：{player.weapon or '无'}｜防具：{player.armor or '无'}",
+            f"主修心法：{player.main_technique or '无'}｜辅修功法（{len(techs)}/3）：{'、'.join(techs) if techs else '无'}",
+            f"背包：{player.storage_ring}（物品 {len(ring_items)}/{cap} 格｜丹药 {len(pills)} 种 {sum(pills.values())} 颗｜锁定 {len(profile.locked_items)} 种）",
         ]
-        if buffs:
-            lines.append("增益：" + "、".join(buffs))
+        lines += ["", "【增益与护持】"]
+        lines.append("增益：" + ("、".join(buffs) if buffs else "无"))
+        if debuffs:
+            lines.append("减益：" + "、".join(debuffs))
+        if guards:
+            lines.append("护持：" + "、".join(guards))
+        if perm_kinds:
+            lines.append(f"永久丹药：已服 {len(perm_kinds)} 类属性丹")
+        if snap:
+            farm_bits = [f"{snap['unlocked_plots']}/{snap['max_plots']} 块{snap['soil_name']}"]
+            farm_bits.append(f"成熟 {snap['mature_count']}｜生长 {snap['growing_count']}")
+            if snap["withered_count"]:
+                farm_bits.append(f"枯萎 {snap['withered_count']}")
+            if snap["pest_total"]:
+                farm_bits.append(f"虫害 {snap['pest_total']}")
+            lines += ["", "【灵田】" + "｜".join(farm_bits)]
+        lines += ["", "【今日】" + "｜".join(today_bits)]
+        lines.append("【冷却】" + ("｜".join(cds) if cds else "无"))
+        if dual_req:
+            lines.append(f"💞 待处理：【{dual_req.get('from_name', '道友')}】邀你双修（修仙接受双修 / 修仙拒绝双修）")
         yield event.plain_result("\n".join(lines))
 
     async def handle_check_in(self, event):

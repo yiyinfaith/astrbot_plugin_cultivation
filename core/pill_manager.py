@@ -103,7 +103,7 @@ class PillManager:
         inv = player.get_pills_inventory()
         cur = inv.get(pill_name, 0)
         if cur < count:
-            return False, f"丹药背包中「{pill_name}」数量不足（当前 {cur}，需要 {count}）。"
+            return False, f"背包中「{pill_name}」数量不足（当前 {cur}，需要 {count}）。"
         rem = cur - int(count)
         if rem <= 0:
             inv.pop(pill_name, None)
@@ -223,7 +223,7 @@ class PillManager:
         if not pill or pill.get("subtype") != "breakthrough":
             return False, f"「{pill_name}」不是破境丹。", 0.0, 0.95
         if not self.has_pill(player, pill_name, 1):
-            return False, f"你的丹药背包中没有「{pill_name}」，无法服用破境！", 0.0, 0.95
+            return False, f"你的背包中没有「{pill_name}」，无法服用破境！", 0.0, 0.95
         target_lv = pill.get("target_level_index")
         if target_lv is not None and int(target_lv) != player.level_index + 1:
             need_from = self.config_manager.get_level_name(max(0, int(target_lv) - 1), player.cultivation_type)
@@ -297,7 +297,7 @@ class PillManager:
             return False, f"未找到丹药「{pill_name}」。"
         if not self.has_pill(player, pill_name, count):
             have = player.get_pills_inventory().get(pill_name, 0)
-            return False, f"丹药背包中「{pill_name}」不足（拥有 {have}，需要 {count}）。"
+            return False, f"背包中「{pill_name}」不足（拥有 {have}，需要 {count}）。"
 
         subtype = str(pill.get("subtype", ""))
         if subtype == "breakthrough":

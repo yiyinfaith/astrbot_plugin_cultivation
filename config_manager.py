@@ -1,4 +1,4 @@
-"""只读加载插件内置静态游戏配置（境界、兵器、丹药、储物戒、历练、灵田、炼丹）。"""
+"""只读加载插件内置静态游戏配置（境界、兵器、丹药、背包、历练、灵田、炼丹）。"""
 
 from __future__ import annotations
 
@@ -170,7 +170,7 @@ class ConfigManager:
         return list(self._herbs_by_name.keys())
 
     def all_item_names(self) -> List[str]:
-        """全部可查询物品名（兵器/防具/功法/储物戒/丹药/材料/灵草/种子），去重保序。"""
+        """全部可查询物品名（兵器/防具/功法/背包/丹药/材料/灵草/种子），去重保序。"""
         names: Dict[str, None] = {}
         for src in (self._weapons_by_name, self._rings_by_name, self._pills_by_name,
                     self._items_by_name, self._herbs_by_name, self._seeds_by_name):

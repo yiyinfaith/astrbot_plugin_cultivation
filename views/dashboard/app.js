@@ -310,7 +310,7 @@ function renderSidebar() {
   return `
     <aside class="sidebar">
       <div class="brand">
-        <img src="./logo.png?v=1.0.0.20261210c" alt="修仙世界" />
+        <img src="./logo.png?v=1.0.0.20261210d" alt="修仙世界" />
         <div>
           <strong>修仙世界</strong>
           <span>管理控制台</span>
@@ -451,7 +451,7 @@ function renderPlayerInventory() {
   return `
     <button class="back" data-action="back-players">${icon('back')}返回修士列表</button>
     <div class="page-head">
-      <div><h2>${esc(inv.user_name)} 的背包与丹药</h2><p>ID: ${esc(inv.user_id)} ｜ 储物戒：${esc(inv.storage_ring)}（${inv.ring_items.length}/${inv.capacity} 格）</p></div>
+      <div><h2>${esc(inv.user_name)} 的背包与丹药</h2><p>ID: ${esc(inv.user_id)} ｜ 背包：${esc(inv.storage_ring)}（${inv.ring_items.length}/${inv.capacity} 格）</p></div>
       <div class="page-actions">
         <button class="btn primary" data-action="inv-add" data-id="${esc(inv.user_id)}">${icon('plus')}发放物品/丹药</button>
       </div>
@@ -485,7 +485,7 @@ function renderPlayerInventory() {
           </div>
         </div>
         <div class="panel">
-          <h3>丹药背包（${inv.pills.length} 种）</h3>
+          <h3>丹药（${inv.pills.length} 种）</h3>
           <div class="table-wrap">
             <table class="table">
               <thead><tr><th>丹药</th><th>品级</th><th class="num">数量</th><th>操作</th></tr></thead>
@@ -496,7 +496,7 @@ function renderPlayerInventory() {
                     <td><span class="badge">${esc(it.rank)}</span></td>
                     <td class="num">${fmtNum(it.count)}</td>
                     <td class="row-actions"><button class="danger-text" data-action="inv-remove" data-bucket="pill" data-id="${esc(inv.user_id)}" data-name="${esc(it.name)}" data-count="${it.count}">移除</button></td>
-                  </tr>`).join('') || '<tr><td colspan="4" class="empty">丹药背包为空</td></tr>'}
+                  </tr>`).join('') || '<tr><td colspan="4" class="empty">暂无丹药</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -973,7 +973,7 @@ async function handleAction(action, ds) {
     } else if (action === 'inv-add') {
       openDialog({
         title: '发放物品或丹药',
-        subtitle: '丹药会自动入丹药背包，其他道具自动入背包',
+        subtitle: '丹药与道具都会放入修士背包',
         bodyHtml: `
           <div class="form-grid">
             <div class="field full"><label>名称（需与图鉴一致）</label><input name="item_name" required placeholder="例如：筑基丹 / 青灵草种 / 青钢剑" /></div>

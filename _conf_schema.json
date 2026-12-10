@@ -68,7 +68,7 @@
       "treasure_count": {
         "description": "百宝区商品数量",
         "type": "int",
-        "hint": "每次刷新百宝区上架的防具/功法/储物戒种类数。",
+        "hint": "每次刷新百宝区上架的防具/功法/背包种类数。",
         "default": 15
       },
       "discount_min": {

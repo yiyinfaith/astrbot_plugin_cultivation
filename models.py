@@ -115,8 +115,8 @@ class Player:
     has_debuff_shield: bool = False
     pills_inventory: str = "{}"
 
-    # 储物戒
-    storage_ring: str = "基础储物戒"
+    # 背包
+    storage_ring: str = "基础背包"
     storage_ring_items: str = "{}"
 
     # 飞升转数

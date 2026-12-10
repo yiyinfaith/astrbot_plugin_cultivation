@@ -116,7 +116,7 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(p.get_storage_ring_items().get(wname), 1)
 
         # 装备兵器：验证背包数量归零（无复制漏洞）
-        res_eq = await run_cmd(self.plugin.cmd_equip(FakeEvent("u2", f"修仙装备 {wname}")))
+        res_eq = await run_cmd(self.plugin.cmd_use(FakeEvent("u2", f"修仙使用 {wname}")))
         self.assertIn("已装备", res_eq[0])
         p = await self.plugin.db.get_player("u2")
         self.assertEqual(p.weapon, wname)

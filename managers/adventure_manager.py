@@ -298,7 +298,7 @@ class AdventureManager:
                     rname = rare_pick["item"]
                     if rare_pick.get("kind") == "pill" or self.config_manager.is_pill(rname):
                         self.pill_manager.add_pill(player, rname, 1)
-                        drops_text.append(f"🌟 极品【{rname}】x1（已入丹药背包）")
+                        drops_text.append(f"🌟 极品【{rname}】x1（已放入背包）")
                     else:
                         self.ring_manager.add_item(player, rname, 1, force=True)
                         drops_text.append(f"🌟 极品【{rname}】x1")
@@ -376,7 +376,7 @@ class AdventureManager:
         name = pick["item"]
         if pick.get("kind") == "pill" or self.config_manager.is_pill(name):
             self.pill_manager.add_pill(player, name, cnt)
-            drops_text.append(f"{name} x{cnt}（已入丹药背包）")
+            drops_text.append(f"{name} x{cnt}（已放入背包）")
         else:
             self.ring_manager.add_item(player, name, cnt, force=True)
             drops_text.append(f"{name} x{cnt}")

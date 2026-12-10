@@ -86,7 +86,7 @@ class ShopManager:
                 if w.get("name")
             ]
 
-        # 百宝区：防具/法器/功法/储物戒/部分高级材料
+        # 百宝区：防具/法器/功法/背包/部分高级材料
         pool = []
         for r in self.config_manager.storage_rings_config:
             if int(r.get("price", 0)) > 0:
@@ -96,7 +96,7 @@ class ShopManager:
                         "rank": r.get("rank", "灵品"),
                         "base_price": int(r["price"]),
                         "weight": max(10, int(r.get("shop_weight", 200))),
-                        "category": "储物戒",
+                        "category": "背包",
                         "description": f"容量 {r.get('capacity', 20)} 格",
                     }
                 )
@@ -215,10 +215,10 @@ class ShopManager:
             if player.gold < total_cost:
                 return False, f"灵石不足！购买 {item_name} x{count} 需要 {total_cost:,} 灵石（当前 {player.gold:,}）。"
 
-            # 发放物品（丹药入丹药背包，其他入背包）
+            # 发放物品（丹药与其他物品都放入背包）
             if self.config_manager.is_pill(item_name):
                 self.pill_manager.add_pill(player, item_name, count)
-                dest = "丹药背包"
+                dest = "背包"
             else:
                 ok, err = self.ring_manager.add_item(player, item_name, count)
                 if not ok:

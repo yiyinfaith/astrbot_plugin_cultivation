@@ -99,12 +99,12 @@ class AlchemyManager:
 
             if times == 1:
                 if success_batches == 1:
-                    return True, f"🔥 丹火熄灭，丹香四溢！成功炼成【{recipe['name']}】x{total_pills}（已存入丹药背包）。"
+                    return True, f"🔥 丹火熄灭，丹香四溢！成功炼成【{recipe['name']}】x{total_pills}（已放入背包）。"
                 return True, f"💨 炉火失控，一炉【{recipe['name']}】化作焦灰，材料已损耗。"
             return (
                 True,
                 (
                     f"🔥 批量炼制【{recipe['name']}】{times} 炉完成（单炉成功率 {rate}%）：\n"
-                    f"成炉：{success_batches} 炉，共得【{recipe['name']}】x{total_pills}（已入丹药背包）｜炸炉：{fail_batches} 次"
+                    f"成炉：{success_batches} 炉，共得【{recipe['name']}】x{total_pills}（已放入背包）｜炸炉：{fail_batches} 次"
                 ),
             )

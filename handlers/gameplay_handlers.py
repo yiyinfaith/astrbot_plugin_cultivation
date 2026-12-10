@@ -118,19 +118,6 @@ class GameplayHandlers:
             return
         yield event.plain_result(self.p.farm_mgr.format_seed_shop(player))
 
-    async def handle_buy_seed(self, event):
-        uid = str(event.get_sender_id())
-        args = get_command_args(event)
-        if not args:
-            yield event.plain_result("用法：修仙买种子 <种子名或灵草名> [数量]")
-            return
-        cnt = parse_strict_positive_int(args[1] if len(args) > 1 else None, default=1, max_val=999)
-        if cnt is None:
-            yield event.plain_result("购买数量必须为 1~999 之间的正整数。")
-            return
-        _, msg = await self.p.farm_mgr.buy_seed(uid, args[0], cnt)
-        yield event.plain_result(msg)
-
     async def handle_plant(self, event):
         uid = str(event.get_sender_id())
         args = get_command_args(event)
@@ -208,7 +195,7 @@ class GameplayHandlers:
         uid = str(event.get_sender_id())
         args = get_command_args(event)
         if not args:
-            yield event.plain_result("用法：修仙服用灵草 <灵草名> [数量]")
+            yield event.plain_result("用法：修仙使用 <灵草名> [数量]")
             return
         cnt = parse_strict_positive_int(args[1] if len(args) > 1 else None, default=1, max_val=999)
         if cnt is None:

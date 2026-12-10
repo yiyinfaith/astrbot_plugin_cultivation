@@ -262,6 +262,63 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("已丢弃", r[0])
         self.assertNotIn("炼气丹", (await self.plugin.db.get_player("lk1")).get_pills_inventory())
 
+    async def test_unified_use_buy_backpack_and_status(self):
+        await self._new("us1")
+        p = await self.plugin.db.get_player("us1")
+        p.level_index = 6
+        p.gold = 10**8
+        self.plugin.pill_mgr.add_pill(p, "炼气丹", 2)
+        self.plugin.ring_mgr.add_item(p, "灵玉背包", 1)
+        self.plugin.ring_mgr.add_item(p, "青灵草", 3)
+        await self.plugin.db.update_player(p)
+
+        # 购买种子统一走「修仙购买」
+        r = await run_cmd(self.plugin.cmd_buy(FakeEvent("us1", "修仙购买 青灵草种 3")))
+        self.assertIn("青灵草种", r[0])
+        self.assertEqual((await self.plugin.db.get_player("us1")).get_storage_ring_items()["青灵草种"], 5)
+        r = await run_cmd(self.plugin.cmd_buy(FakeEvent("us1", "修仙购买 青灵草")))
+        self.assertIn("不能直接购买", r[0])
+
+        # 「修仙使用」：服丹、换背包、吃灵草
+        exp0 = (await self.plugin.db.get_player("us1")).experience
+        r = await run_cmd(self.plugin.cmd_use(FakeEvent("us1", "修仙使用 炼气丹 2")))
+        self.assertIn("修为", r[0])
+        p = await self.plugin.db.get_player("us1")
+        self.assertGreater(p.experience, exp0)
+        self.assertNotIn("炼气丹", p.get_pills_inventory())
+        r = await run_cmd(self.plugin.cmd_use(FakeEvent("us1", "修仙使用 灵玉背包")))
+        self.assertIn("30 格", r[0])
+        self.assertEqual((await self.plugin.db.get_player("us1")).storage_ring, "灵玉背包")
+        r = await run_cmd(self.plugin.cmd_use(FakeEvent("us1", "修仙使用 青灵草 1")))
+        self.assertIn("修为", r[0])
+        self.assertEqual((await self.plugin.db.get_player("us1")).get_storage_ring_items()["青灵草"], 2)
+
+        # 背包能看见丹药与身上装备
+        p = await self.plugin.db.get_player("us1")
+        self.plugin.pill_mgr.add_pill(p, "定魂丹", 1)
+        await self.plugin.db.update_player(p)
+        r = await run_cmd(self.plugin.cmd_storage_ring(FakeEvent("us1", "修仙背包")))
+        for word in ("灵玉背包", "【丹药】", "定魂丹", "【穿戴中】", "青灵草种"):
+            self.assertIn(word, r[0])
+        self.assertNotIn("储物戒", r[0])
+
+        # 状态一页看全
+        r = await run_cmd(self.plugin.cmd_status(FakeEvent("us1", "修仙状态")))
+        for word in ("全服第", "灵石", "当前", "【装备】", "背包：灵玉背包", "【今日】", "【冷却】", "【灵田】"):
+            self.assertIn(word, r[0])
+
+    async def test_ring_names_migrate_to_backpack(self):
+        await self._new("mg1")
+        conn = self.plugin.db._require_conn()
+        await conn.execute(
+            "UPDATE players SET storage_ring = '灵玉储物戒', storage_ring_items = '{\"玄铁储物戒\": 1}' WHERE user_id = 'mg1'"
+        )
+        await conn.commit()
+        await self.plugin.db._init_schema()
+        p = await self.plugin.db.get_player("mg1")
+        self.assertEqual(p.storage_ring, "灵玉背包")
+        self.assertEqual(p.get_storage_ring_items(), {"玄铁背包": 1})
+
     async def test_pill_sell_never_beats_alchemy_cost(self):
         cm = self.plugin.config_manager
         ih = self.plugin.inventory_h

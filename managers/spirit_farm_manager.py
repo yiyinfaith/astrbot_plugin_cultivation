@@ -214,7 +214,7 @@ class SpiritFarmManager:
         seeds = self.cfg.get("seeds", [])
         lines = [
             "🌱 【随身药园 · 灵草种子铺】",
-            "用法：修仙买种子 <种子名或灵草名> [数量]",
+            "用法：修仙购买 <种子名> [数量]｜修仙种植 <种子名> [数量]",
             "",
         ]
         for idx, s in enumerate(seeds, 1):
@@ -262,7 +262,7 @@ class SpiritFarmManager:
             f"🌿 【{player.user_name}的灵草仓库】总估值：{total_val:,} 灵石",
             *rows,
             "",
-            "快捷操作：修仙服用灵草 <名> [数]｜修仙出售灵草 <名|全部>｜修仙锁定/修仙解锁 <名>",
+            "快捷操作：修仙使用 <名> [数]（吃下）｜修仙出售灵草 <名|全部>｜修仙锁定/修仙解锁 <名>",
         ]
         return "\n".join(lines)
 
@@ -338,7 +338,7 @@ class SpiritFarmManager:
             seed_name = seed["seed_name"]
             have = self.ring_manager.get_item_count(player, seed_name)
             if have <= 0:
-                return False, f"背包中没有【{seed_name}】，请先发送「修仙买种子 {seed_name}」购买。"
+                return False, f"背包中没有【{seed_name}】，请先发送「修仙购买 {seed_name}」购买。"
 
             profile = await self.db.get_or_create_farm_profile(user_id, self.initial_plots)
             plots = await self.db.get_farm_plots(user_id)

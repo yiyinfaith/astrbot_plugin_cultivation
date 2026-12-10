@@ -133,7 +133,7 @@ class DataBase:
                 has_resurrection_pill INTEGER NOT NULL DEFAULT 0,
                 has_debuff_shield INTEGER NOT NULL DEFAULT 0,
                 pills_inventory TEXT NOT NULL DEFAULT '{}',
-                storage_ring TEXT NOT NULL DEFAULT '基础储物戒',
+                storage_ring TEXT NOT NULL DEFAULT '基础背包',
                 storage_ring_items TEXT NOT NULL DEFAULT '{}',
                 ascension INTEGER NOT NULL DEFAULT 0
             );
@@ -241,6 +241,16 @@ class DataBase:
         await self._ensure_column("spirit_farm_profiles", "locked_herbs", "TEXT NOT NULL DEFAULT '[]'")
         await self._ensure_column("spirit_farm_plots", "is_withered", "INTEGER NOT NULL DEFAULT 0")
         await self._ensure_column("spirit_farm_plots", "pests_cleared_at", "INTEGER NOT NULL DEFAULT 0")
+        # 「储物戒」更名为「背包」：迁移玩家佩戴、背包物品、锁定列表与商店货架中的旧名称（幂等）
+        for table, column in (
+            ("players", "storage_ring"),
+            ("players", "storage_ring_items"),
+            ("spirit_farm_profiles", "locked_herbs"),
+            ("shop", "current_items"),
+        ):
+            await conn.execute(
+                f"UPDATE {table} SET {column} = REPLACE({column}, '储物戒', '背包') WHERE {column} LIKE '%储物戒%'"
+            )
         await conn.execute(
             "INSERT OR REPLACE INTO db_meta (key, value) VALUES ('schema_version', ?)",
             (str(SCHEMA_VERSION),),
@@ -316,6 +326,22 @@ class DataBase:
         async with conn.execute("SELECT * FROM players ORDER BY level_index DESC, experience DESC") as cur:
             rows = await cur.fetchall()
             return [self._row_to_player(r) for r in rows]
+
+    async def get_realm_rank(self, level_index: int, experience: int, ascension: int = 0) -> Tuple[int, int]:
+        """全服境界排名（飞升转数 > 境界 > 修为），返回 (名次, 总人数)。"""
+        conn = self._require_conn()
+        async with conn.execute(
+            """
+            SELECT
+                SUM(CASE WHEN ascension > ? OR (ascension = ? AND (level_index > ? OR (level_index = ? AND experience > ?)))
+                    THEN 1 ELSE 0 END) AS ahead,
+                COUNT(*) AS total
+            FROM players
+            """,
+            (int(ascension), int(ascension), int(level_index), int(level_index), int(experience)),
+        ) as cur:
+            row = await cur.fetchone()
+        return int(row["ahead"] or 0) + 1, int(row["total"] or 0)
 
     async def count_players(self, search: str = "", cultivation_type: str = "") -> int:
         conn = self._require_conn()

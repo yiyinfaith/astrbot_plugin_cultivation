@@ -420,7 +420,7 @@ class CultivationAdminAPI:
 
         if self.p.config_manager.is_pill(item_name):
             self.p.pill_mgr.add_pill(pl, item_name, count)
-            dest = "丹药背包"
+            dest = "背包"
         else:
             self.p.ring_mgr.add_item(pl, item_name, count, force=True)
             dest = "背包"

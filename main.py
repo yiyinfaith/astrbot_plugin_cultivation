@@ -174,29 +174,14 @@ class CultivationPlugin(Star):
 
     # ==================== 装备、丹药与炼丹指令 ====================
 
-    @filter.command("修仙装备栏")
-    async def cmd_equipment_list(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.inventory_h.handle_equipment_list(event)):
-            yield r
-
-    @filter.command("修仙装备")
-    async def cmd_equip(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.inventory_h.handle_equip(event)):
+    @filter.command("修仙使用")
+    async def cmd_use(self, event: AstrMessageEvent):
+        async for r in self._guard(event, self.inventory_h.handle_use(event)):
             yield r
 
     @filter.command("修仙卸下")
     async def cmd_unequip(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.inventory_h.handle_unequip(event)):
-            yield r
-
-    @filter.command("修仙丹药")
-    async def cmd_pills(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.inventory_h.handle_pills(event)):
-            yield r
-
-    @filter.command("修仙服丹")
-    async def cmd_use_pill(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.inventory_h.handle_use_pill(event)):
             yield r
 
     @filter.command("修仙丹方")
@@ -229,11 +214,6 @@ class CultivationPlugin(Star):
     @filter.command("修仙背包")
     async def cmd_storage_ring(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.inventory_h.handle_storage_ring(event)):
-            yield r
-
-    @filter.command("修仙换戒")
-    async def cmd_upgrade_ring(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.inventory_h.handle_upgrade_ring(event)):
             yield r
 
     @filter.command("修仙丢弃")
@@ -300,11 +280,6 @@ class CultivationPlugin(Star):
         async for r in self._guard(event, self.gameplay_h.handle_seed_shop(event)):
             yield r
 
-    @filter.command("修仙买种子")
-    async def cmd_buy_seed(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.gameplay_h.handle_buy_seed(event)):
-            yield r
-
     @filter.command("修仙种植")
     async def cmd_plant(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.gameplay_h.handle_plant(event)):
@@ -343,11 +318,6 @@ class CultivationPlugin(Star):
     @filter.command("修仙偷菜")
     async def cmd_steal(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.gameplay_h.handle_steal(event)):
-            yield r
-
-    @filter.command("修仙服用灵草")
-    async def cmd_eat_herb(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.gameplay_h.handle_eat_herb(event)):
             yield r
 
     @filter.command("修仙出售灵草")

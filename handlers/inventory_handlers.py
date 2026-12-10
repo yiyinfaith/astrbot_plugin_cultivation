@@ -1,4 +1,4 @@
-"""装备、丹药、炼丹、商店、背包、通用锁与赠予指令处理器（严禁在事务块内 yield）。"""
+"""使用/卸下、炼丹、商店、背包、通用锁与赠予指令处理器（严禁在事务块内 yield）。"""
 
 from __future__ import annotations
 
@@ -26,38 +26,52 @@ class InventoryHandlers:
     def __init__(self, plugin: "CultivationPlugin"):
         self.p = plugin
 
-    # ==================== 装备 ====================
+    # ==================== 使用与卸下 ====================
 
-    async def handle_equipment_list(self, event):
-        uid = str(event.get_sender_id())
-        player = await self.p.db.get_player(uid)
-        if not player:
-            yield event.plain_result("请先发送「修仙注册」踏入仙途。")
-            return
-        techs = player.get_techniques_list()
-        lines = [
-            f"🛡️ 【{player.user_name}的装备栏】",
-            f"兵器：{player.weapon or '空'}",
-            f"防具：{player.armor or '空'}",
-            f"主修心法：{player.main_technique or '空'}",
-            f"辅修功法（{len(techs)}/3）：{'、'.join(techs) if techs else '空'}",
-            "",
-            "用法：修仙装备 <物品名> / 修仙卸下 <部位或物品名>",
-        ]
-        yield event.plain_result("\n".join(lines))
-
-    async def handle_equip(self, event):
+    async def handle_use(self, event):
+        """统一使用：丹药服用、兵器/防具/功法穿戴、换背包、灵草服用、种子播种。"""
         uid = str(event.get_sender_id())
         args = get_command_args(event)
         if not args:
-            yield event.plain_result("用法：修仙装备 <物品名>")
+            yield event.plain_result(
+                "用法：修仙使用 <物品名> [数量]\n"
+                "丹药=服用，兵器/防具/功法=装备，背包=换上，灵草=吃下，种子=播种"
+            )
+            return
+        name = args[0]
+        cm = self.p.config_manager
+
+        if cm.get_herb_info(name):
+            async for r in self.p.gameplay_h.handle_eat_herb(event):
+                yield r
+            return
+        seed = cm.get_seed_by_name(name)
+        if seed and seed.get("seed_name") == name:
+            async for r in self.p.gameplay_h.handle_plant(event):
+                yield r
+            return
+
+        count = parse_strict_positive_int(args[1] if len(args) > 1 else None, default=1, max_val=999)
+        if count is None:
+            yield event.plain_result("数量必须为 1~999 之间的正整数。")
             return
         async with self.p.db.transaction():
             player = await self.p.db.get_player(uid)
             if not player:
                 msg = "请先发送「修仙注册」踏入仙途。"
             else:
-                ok, msg = self.p.equipment_mgr.equip(player, args[0])
+                if cm.is_pill(name):
+                    ok, msg = self.p.pill_mgr.use_pill(player, name, count)
+                elif cm.get_ring_by_name(name):
+                    ok, msg = self.p.ring_mgr.upgrade_ring(player, name)
+                elif self.p.equipment_mgr.resolve_item(name):
+                    ok, msg = self.p.equipment_mgr.equip(player, name)
+                    if not ok and not self.p.ring_mgr.has_item(player, name, 1) and self._worn_hint(player, name):
+                        msg = f"【{name}】已经装备在身上了。"
+                elif cm.resolve_item_name(name):
+                    ok, msg = False, f"「{name}」是炼丹材料，不能直接使用，发送「修仙丹方」查看用途。"
+                else:
+                    ok, msg = False, f"未找到物品「{name}」，可发送「修仙背包」查看持有物品。"
                 if ok:
                     await self.p.db.update_player(player)
         yield event.plain_result(msg)
@@ -78,47 +92,7 @@ class InventoryHandlers:
                     await self.p.db.update_player(player)
         yield event.plain_result(msg)
 
-    # ==================== 丹药与炼丹 ====================
-
-    async def handle_pills(self, event):
-        uid = str(event.get_sender_id())
-        player = await self.p.db.get_player(uid)
-        if not player:
-            yield event.plain_result("请先发送「修仙注册」踏入仙途。")
-            return
-        inv = player.get_pills_inventory()
-        if not inv:
-            yield event.plain_result("你的丹药背包空空如也。可前往「修仙商店」购置或通过「修仙炼丹」自炼。")
-            return
-        locked = await self._locked_set(uid)
-        lines = [f"💊 【{player.user_name}的丹药背包】"]
-        for name, cnt in sorted(inv.items()):
-            info = self.p.config_manager.get_pill_by_name(name)
-            rank = f"[{info.get('rank', '凡品')}]" if info else ""
-            lines.append(f"• {'🔒' if name in locked else ''}{name} {rank} x{cnt}")
-        lines.append("\n用法：修仙服丹 <丹药名> [数量]｜修仙物品信息 <丹药名>｜修仙出售 <丹药名> [数量]")
-        yield event.plain_result("\n".join(lines))
-
-    async def handle_use_pill(self, event):
-        uid = str(event.get_sender_id())
-        args = get_command_args(event)
-        if not args:
-            yield event.plain_result("用法：修仙服丹 <丹药名> [数量]")
-            return
-        pill_name = args[0]
-        count = parse_strict_positive_int(args[1] if len(args) > 1 else None, default=1, max_val=999)
-        if count is None:
-            yield event.plain_result("数量必须为 1~999 之间的正整数。")
-            return
-        async with self.p.db.transaction():
-            player = await self.p.db.get_player(uid)
-            if not player:
-                msg = "请先发送「修仙注册」踏入仙途。"
-            else:
-                ok, msg = self.p.pill_mgr.use_pill(player, pill_name, count)
-                if ok:
-                    await self.p.db.update_player(player)
-        yield event.plain_result(msg)
+    # ==================== 炼丹 ====================
 
     async def handle_recipes(self, event):
         uid = str(event.get_sender_id())
@@ -147,7 +121,7 @@ class InventoryHandlers:
         "丹药": "pill_pavilion", "丹": "pill_pavilion", "丹药区": "pill_pavilion",
         "兵器": "weapon_pavilion", "器": "weapon_pavilion", "兵器区": "weapon_pavilion",
         "百宝": "treasure_pavilion", "百宝区": "treasure_pavilion",
-        "防具": "treasure_pavilion", "功法": "treasure_pavilion", "储物戒": "treasure_pavilion",
+        "防具": "treasure_pavilion", "功法": "treasure_pavilion", "背包": "treasure_pavilion",
     }
 
     async def handle_shop(self, event):
@@ -183,16 +157,28 @@ class InventoryHandlers:
         yield event.plain_result("\n".join(lines))
 
     async def handle_buy(self, event):
+        """统一购买：灵草种子走种子铺（不限量），其余物品走商店货架。"""
         uid = str(event.get_sender_id())
         args = get_command_args(event)
         if not args:
-            yield event.plain_result("用法：修仙购买 <物品名> [数量]")
+            yield event.plain_result("用法：修仙购买 <物品名或种子名> [数量]（商店货架见「修仙商店」，种子目录见「修仙种子」）")
             return
-        cnt = parse_strict_positive_int(args[1] if len(args) > 1 else None, default=1, max_val=99)
+        name = args[0]
+        cm = self.p.config_manager
+        seed = cm.get_seed_by_name(name)
+        is_seed = bool(seed and seed.get("seed_name") == name)
+        max_cnt = 999 if is_seed else 99
+        cnt = parse_strict_positive_int(args[1] if len(args) > 1 else None, default=1, max_val=max_cnt)
         if cnt is None:
-            yield event.plain_result("购买数量必须为 1~99 之间的正整数。")
+            yield event.plain_result(f"购买数量必须为 1~{max_cnt} 之间的正整数。")
             return
-        _, msg = await self.p.shop_mgr.buy_item(uid, args[0], cnt)
+        if is_seed:
+            _, msg = await self.p.farm_mgr.buy_seed(uid, name, cnt)
+        elif cm.get_herb_info(name):
+            seed_name = cm.get_herb_info(name)["seed"]["seed_name"]
+            msg = f"灵草不能直接购买，可「修仙购买 {seed_name}」自己种出【{name}】。"
+        else:
+            _, msg = await self.p.shop_mgr.buy_item(uid, name, cnt)
         yield event.plain_result(msg)
 
     def _pill_info_lines(self, pill, player) -> List[str]:
@@ -220,7 +206,7 @@ class InventoryHandlers:
     async def handle_item_info(self, event):
         args = get_command_args(event)
         if not args:
-            yield event.plain_result("用法：修仙物品信息 <物品名>（兵器、防具、功法、储物戒、丹药、灵草、种子、材料都能查）")
+            yield event.plain_result("用法：修仙物品信息 <物品名>（兵器、防具、功法、背包、丹药、灵草、种子、材料都能查）")
             return
         cm = self.p.config_manager
         query = args[0].strip()
@@ -264,7 +250,7 @@ class InventoryHandlers:
                 f"🌿 【{name}】{'✨稀有' if herb.get('is_rare') else ''}｜灵草",
                 f"坊市售价：{herb['sell_price']:,} 灵石/株（按全价出售）",
                 f"直接服用：+{herb['eat_exp']:,} 修为{extra}",
-                "用途：炼丹材料（见「修仙丹方」），也可「修仙服用灵草」或出售",
+                "用途：炼丹材料（见「修仙丹方」），也可「修仙使用」吃下或出售",
             ]
         else:
             info = cm.get_item_by_name(name) or {}
@@ -367,7 +353,7 @@ class InventoryHandlers:
         if herb:
             return int(herb["sell_price"])
         seed = cm.get_seed_by_name(name)
-        if seed and seed.get("seed_name") == name and not cm.get_item_by_name(name):
+        if seed and seed.get("seed_name") == name:
             return max(1, int(seed.get("seed_price", 0)) // 2)
         info = cm.get_item_by_name(name) or {}
         ref_price = int(info.get("price", 0) or 0)
@@ -377,12 +363,26 @@ class InventoryHandlers:
         if name in (player.weapon, player.armor, player.main_technique) or name in player.get_techniques_list():
             return f"【{name}】正穿在身上，请先「修仙卸下 {name}」。"
         if name == player.storage_ring:
-            return f"【{name}】正戴在手上，请先「修仙换戒」换下。"
+            return f"【{name}】正在使用中，请先「修仙使用」别的背包换下它。"
         return ""
 
     # ==================== 背包、回收与赠予 ====================
 
+    def _next_bag_hint(self, player) -> str:
+        cap = self.p.ring_mgr.get_capacity(player)
+        bigger = sorted(
+            (r for r in self.p.config_manager.storage_rings_config if int(r.get("capacity", 0)) > cap),
+            key=lambda r: int(r.get("capacity", 0)),
+        )
+        if not bigger:
+            return "已是最大的背包"
+        nxt = bigger[0]
+        req = int(nxt.get("required_level_index", 0))
+        lv = self.p.config_manager.get_level_name(req) if req > 0 else "不限"
+        return f"下一档：{nxt['name']}（{nxt['capacity']} 格，需{lv}，可在商店百宝区购得）"
+
     async def handle_storage_ring(self, event):
+        """一个背包看全部：物品、丹药与身上的装备。"""
         uid = str(event.get_sender_id())
         args = get_command_args(event)
         page = parse_positive_int(args[0] if args else None, default=1, max_val=99)
@@ -392,54 +392,42 @@ class InventoryHandlers:
             yield event.plain_result("请先发送「修仙注册」踏入仙途。")
             return
         items = player.get_storage_ring_items()
+        pills = player.get_pills_inventory()
         cap = self.p.ring_mgr.get_capacity(player)
-        if not items:
-            yield event.plain_result(f"🎒 【{player.user_name}的背包】（{player.storage_ring} 0/{cap} 格）空空如也。")
-            return
         locked = await self._locked_set(uid)
 
-        # 按物品条目真实分页（每页 18 件），并在本页内按分类汇总展示
-        sorted_entries = sorted(
-            ((self.p.ring_mgr.classify_item(name), name, cnt) for name, cnt in items.items()),
-            key=lambda x: (x[0], x[1]),
-        )
-        per_page = 18
-        total_pages = max(1, (len(sorted_entries) + per_page - 1) // per_page)
+        # 物品与丹药统一按分类排序、真实分页（每页 24 件）
+        entries = [(self.p.ring_mgr.classify_item(n), n, c) for n, c in items.items()]
+        entries += [("丹药", n, c) for n, c in pills.items()]
+        entries.sort(key=lambda x: (x[0] != "丹药", x[0], x[1]))
+        per_page = 24
+        total_pages = max(1, (len(entries) + per_page - 1) // per_page)
         page = min(page, total_pages)
-        page_entries = sorted_entries[(page - 1) * per_page : page * per_page]
+        page_entries = entries[(page - 1) * per_page : page * per_page]
 
         by_cat: Dict[str, List[str]] = {}
         for cat, name, cnt in page_entries:
             by_cat.setdefault(cat, []).append(f"{'🔒' if name in locked else ''}{name} ×{cnt}")
         grouped = [f"【{cat}】" + "、".join(vals) for cat, vals in by_cat.items()]
 
+        techs = player.get_techniques_list()
+        worn = [
+            f"兵器 {player.weapon or '无'}",
+            f"防具 {player.armor or '无'}",
+            f"心法 {player.main_technique or '无'}",
+            f"功法 {'、'.join(techs) if techs else '无'}",
+        ]
         lines = [
-            f"🎒 【{player.user_name}的背包】（{player.storage_ring} {len(items)}/{cap} 格｜第 {page}/{total_pages} 页）",
-            *grouped,
+            f"🎒 【{player.user_name}的背包】{player.storage_ring}（物品 {len(items)}/{cap} 格，丹药不占格）"
+            + (f"｜第 {page}/{total_pages} 页" if total_pages > 1 else ""),
+            f"【灵石】{player.gold:,}",
+            "【穿戴中】" + "｜".join(worn),
+            *(grouped or ["（背包空空如也）"]),
             "",
-            "提示：丹药请发「修仙丹药」；出售「修仙出售 <名> [数]」；锁定「修仙锁定 <名>」；换戒「修仙换戒 <名>」；赠予「修仙赠予 @道友 <名> [数]」",
+            self._next_bag_hint(player),
+            "操作：修仙使用 <名> [数]｜修仙卸下 <部位|名>｜修仙出售 <名> [数]｜修仙锁定 <名>｜修仙赠予 @道友 <名> [数]",
         ]
         yield event.plain_result("\n".join(lines))
-
-    async def handle_upgrade_ring(self, event):
-        uid = str(event.get_sender_id())
-        args = get_command_args(event)
-        if not args:
-            rings = self.p.config_manager.storage_rings_config
-            lines = ["💍 【储物戒图鉴】用法：修仙换戒 <储物戒名>"]
-            for r in rings:
-                lines.append(f"• {r['name']}（{r['capacity']}格｜参考价 {int(r.get('price', 0)):,} 灵石）")
-            yield event.plain_result("\n".join(lines))
-            return
-        async with self.p.db.transaction():
-            player = await self.p.db.get_player(uid)
-            if not player:
-                msg = "请先发送「修仙注册」踏入仙途。"
-            else:
-                ok, msg = self.p.ring_mgr.upgrade_ring(player, args[0])
-                if ok:
-                    await self.p.db.update_player(player)
-        yield event.plain_result(msg)
 
     async def handle_discard(self, event):
         uid = str(event.get_sender_id())
@@ -538,7 +526,7 @@ class InventoryHandlers:
             return
         found = self.p.ring_mgr.search_items(player, args[0])
         if not found:
-            yield event.plain_result(f"未在背包与丹药背包中找到包含「{args[0]}」的物品。")
+            yield event.plain_result(f"未在背包与背包中找到包含「{args[0]}」的物品。")
             return
         locked = await self._locked_set(uid)
         lines = [f"🔍 搜索「{args[0]}」结果："]
@@ -657,7 +645,7 @@ class InventoryHandlers:
                 )
                 reply = f"施放「{pill_name}」需要达到【{need}】境界。"
             elif not self.p.pill_mgr.has_pill(actor, pill_name, 1):
-                reply = f"你的丹药背包中没有「{pill_name}」。"
+                reply = f"你的背包中没有「{pill_name}」。"
             else:
                 used = await self.p.db.get_daily_counter(uid, "poison_cast", day)
                 hit = await self.p.db.get_daily_counter(target_id, "poisoned", day)
