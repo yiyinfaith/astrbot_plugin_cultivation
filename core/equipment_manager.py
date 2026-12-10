@@ -1,0 +1,179 @@
+"""装备与功法管理器：解析兵器/防具/心法/功法并在单一事务内完成换装。"""
+
+from __future__ import annotations
+
+from typing import Dict, List, Optional, Tuple
+
+from ..config_manager import ConfigManager
+from ..models import Item, Player
+from .storage_ring_manager import StorageRingManager
+
+
+class EquipmentManager:
+    MAX_TECHNIQUES = 3
+
+    def __init__(self, config_manager: ConfigManager, ring_manager: StorageRingManager):
+        self.config_manager = config_manager
+        self.ring_manager = ring_manager
+
+    def resolve_item(self, item_name: str) -> Optional[Item]:
+        if not item_name:
+            return None
+        weapon = self.config_manager.get_weapon_by_name(item_name)
+        if weapon:
+            return Item(
+                item_id=str(weapon.get("id", item_name)),
+                name=weapon["name"],
+                item_type="weapon",
+                description=weapon.get("description", ""),
+                rank=weapon.get("rank", "凡品"),
+                required_level_index=int(weapon.get("required_level_index", 0)),
+                weapon_category=weapon.get("category", ""),
+                magic_damage=int(weapon.get("magic_damage", 0)),
+                physical_damage=int(weapon.get("physical_damage", 0)),
+                magic_defense=int(weapon.get("magic_defense", 0)),
+                physical_defense=int(weapon.get("physical_defense", 0)),
+                mental_power=int(weapon.get("mental_power", 0)),
+            )
+
+        raw = self.config_manager.get_item_by_name(item_name)
+        if not raw:
+            return None
+
+        itype = raw.get("type", "")
+        subtype = raw.get("subtype", "")
+        if itype == "法器":
+            mapped = "armor" if any(k in item_name for k in ("甲", "袍", "衣", "盾", "佩", "戒")) or subtype == "armor" else "weapon"
+            return Item(
+                item_id=str(raw.get("id", item_name)),
+                name=raw["name"],
+                item_type=mapped,
+                description=raw.get("description", ""),
+                rank=raw.get("rank", "凡品"),
+                required_level_index=int(raw.get("required_level_index", 0)),
+                magic_damage=int(raw.get("magic_damage", raw.get("atk", 0) if mapped == "weapon" else 0)),
+                physical_damage=int(raw.get("physical_damage", raw.get("atk", 0) if mapped == "weapon" else 0)),
+                magic_defense=int(raw.get("magic_defense", raw.get("def", 0) or (40 if mapped == "armor" else 0))),
+                physical_defense=int(raw.get("physical_defense", raw.get("def", 0) or (40 if mapped == "armor" else 0))),
+                mental_power=int(raw.get("mental_power", 0)),
+            )
+
+        if itype == "功法":
+            rank_bonus = {
+                "凡品": (0.10, 10, 50),
+                "灵品": (0.20, 25, 120),
+                "地品": (0.35, 55, 260),
+                "天品": (0.50, 110, 500),
+                "皇品": (0.70, 200, 900),
+                "帝品": (1.00, 360, 1600),
+            }
+            exp_m, dmg_b, qi_b = rank_bonus.get(raw.get("rank", "凡品"), (0.12, 15, 60))
+            is_main = subtype == "main_technique" or "经" in item_name or "诀" in item_name
+            return Item(
+                item_id=str(raw.get("id", item_name)),
+                name=raw["name"],
+                item_type="main_technique" if is_main else "technique",
+                description=raw.get("description", ""),
+                rank=raw.get("rank", "凡品"),
+                required_level_index=int(raw.get("required_level_index", 0)),
+                magic_damage=int(raw.get("magic_damage", dmg_b)),
+                physical_damage=int(raw.get("physical_damage", dmg_b)),
+                magic_defense=int(raw.get("magic_defense", dmg_b // 2)),
+                physical_defense=int(raw.get("physical_defense", dmg_b // 2)),
+                exp_multiplier=float(raw.get("exp_multiplier", exp_m)),
+                spiritual_qi=int(raw.get("spiritual_qi", qi_b)),
+                blood_qi=int(raw.get("blood_qi", qi_b)),
+            )
+        return None
+
+    def get_equipped_items(self, player: Player) -> List[Item]:
+        names = [player.weapon, player.armor, player.main_technique, *player.get_techniques_list()]
+        items: List[Item] = []
+        for n in names:
+            if not n:
+                continue
+            item = self.resolve_item(n)
+            if item:
+                items.append(item)
+        return items
+
+    def equip(self, player: Player, item_name: str) -> Tuple[bool, str]:
+        if not self.ring_manager.has_item(player, item_name, 1):
+            return False, f"储物戒中没有「{item_name}」。"
+        item = self.resolve_item(item_name)
+        if not item:
+            return False, f"「{item_name}」不是可装备的兵器、防具或功法。"
+        if player.level_index < item.required_level_index:
+            req_name = self.config_manager.get_level_name(
+                item.required_level_index, player.cultivation_type
+            )
+            return False, f"装备「{item_name}」需要达到【{req_name}】境界。"
+
+        # 先从储物戒取出，再放入对应槽位，旧装备退回储物戒（同一对象原地修改，零复制漏洞）
+        ok, msg = self.ring_manager.remove_item(player, item_name, 1)
+        if not ok:
+            return False, msg
+
+        old_item = ""
+        if item.item_type == "weapon":
+            old_item = player.weapon
+            player.weapon = item_name
+        elif item.item_type == "armor":
+            old_item = player.armor
+            player.armor = item_name
+        elif item.item_type == "main_technique":
+            old_item = player.main_technique
+            player.main_technique = item_name
+        else:
+            techs = player.get_techniques_list()
+            if item_name in techs:
+                self.ring_manager.add_item(player, item_name, 1, force=True)
+                return False, f"你已经装备了功法「{item_name}」。"
+            if len(techs) >= self.MAX_TECHNIQUES:
+                old_item = techs.pop(0)
+            techs.append(item_name)
+            player.set_techniques_list(techs)
+
+        if old_item:
+            self.ring_manager.add_item(player, old_item, 1, force=True)
+            return True, f"已装备【{item_name}】（{item.get_attribute_display()}），旧装备「{old_item}」已放回储物戒。"
+        return True, f"已装备【{item_name}】（{item.get_attribute_display()}）。"
+
+    def unequip(self, player: Player, target: str) -> Tuple[bool, str]:
+        key = target.strip()
+        slot_map = {
+            "武器": "weapon",
+            "兵器": "weapon",
+            "防具": "armor",
+            "护甲": "armor",
+            "心法": "main_technique",
+            "主修心法": "main_technique",
+        }
+        removed_name = ""
+        if key in slot_map:
+            attr = slot_map[key]
+            cur = getattr(player, attr)
+            if not cur:
+                return False, f"你的{key}槽位目前为空。"
+            setattr(player, attr, "")
+            removed_name = cur
+        elif key == player.weapon and key:
+            player.weapon = ""
+            removed_name = key
+        elif key == player.armor and key:
+            player.armor = ""
+            removed_name = key
+        elif key == player.main_technique and key:
+            player.main_technique = ""
+            removed_name = key
+        else:
+            techs = player.get_techniques_list()
+            if key in techs:
+                techs.remove(key)
+                player.set_techniques_list(techs)
+                removed_name = key
+            else:
+                return False, f"未在装备栏中找到「{target}」（可填部位名：武器/防具/心法，或具体装备/功法名）。"
+
+        self.ring_manager.add_item(player, removed_name, 1, force=True)
+        return True, f"已卸下「{removed_name}」并存入储物戒。"

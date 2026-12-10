@@ -1,0 +1,8 @@
+{
+  "views": {
+    "admin": {
+      "title": "Cultivation Admin",
+      "description": "Manage cultivators, inventories, shops, spirit farms, adventures, and server-wide actions."
+    }
+  }
+}

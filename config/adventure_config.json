@@ -1,0 +1,187 @@
+{
+  "durations": {
+    "short": {
+      "key": "short",
+      "name": "短途",
+      "aliases": ["短", "短途", "30", "30m"],
+      "minutes": 30,
+      "reward_mult": 1.0,
+      "encounter_bonus": 0.0,
+      "danger_bonus": 0.0,
+      "drop_chance": 0.45,
+      "description": "30分钟稳健巡游，风险较低，适合保底收菜。"
+    },
+    "medium": {
+      "key": "medium",
+      "name": "中途",
+      "aliases": ["中", "中途", "60", "60m"],
+      "minutes": 60,
+      "reward_mult": 1.12,
+      "encounter_bonus": 0.08,
+      "danger_bonus": 0.06,
+      "drop_chance": 0.72,
+      "description": "60分钟深入探索，收益与奇遇机会同步提升。"
+    },
+    "long": {
+      "key": "long",
+      "name": "长途",
+      "aliases": ["长", "长途", "120", "120m"],
+      "minutes": 120,
+      "reward_mult": 1.28,
+      "encounter_bonus": 0.18,
+      "danger_bonus": 0.14,
+      "drop_chance": 0.95,
+      "description": "120分钟远征开盲盒，高概率遭遇奇遇爆极品，也可能遇险折损一半收益。"
+    }
+  },
+  "maps": [
+    {
+      "id": 1,
+      "key": "qingyun",
+      "name": "青云山麓",
+      "danger_label": "低危",
+      "required_level": 0,
+      "base_exp_per_min": 28,
+      "base_gold_per_min": 14,
+      "base_encounter_rate": 0.10,
+      "base_danger_rate": 0.06,
+      "description": "宗山外围灵气柔和，偶有散落灵草与前人遗留丹瓶。",
+      "normal_drops": [
+        {"item": "青灵草", "weight": 35, "min": 1, "max": 3},
+        {"item": "青灵草种", "weight": 25, "min": 1, "max": 2},
+        {"item": "赤血草种", "weight": 15, "min": 1, "max": 1},
+        {"item": "百年灵草", "weight": 15, "min": 1, "max": 1},
+        {"item": "聚灵石", "weight": 10, "min": 1, "max": 1}
+      ],
+      "rare_drops": [
+        {"item": "聚灵丹", "kind": "pill", "weight": 30},
+        {"item": "筑基丹", "kind": "pill", "weight": 25},
+        {"item": "凝气丹", "kind": "pill", "weight": 20},
+        {"item": "寒玉莲种", "kind": "item", "weight": 15},
+        {"item": "青钢剑", "kind": "item", "weight": 10}
+      ]
+    },
+    {
+      "id": 2,
+      "key": "luori",
+      "name": "落日峡谷",
+      "danger_label": "中危",
+      "required_level": 3,
+      "base_exp_per_min": 52,
+      "base_gold_per_min": 26,
+      "base_encounter_rate": 0.14,
+      "base_danger_rate": 0.11,
+      "description": "赤岩裂谷瘴气弥漫，妖兽出没，常生赤血灵植与遗落宝匣。",
+      "normal_drops": [
+        {"item": "赤血草", "weight": 30, "min": 1, "max": 3},
+        {"item": "赤血草种", "weight": 25, "min": 1, "max": 2},
+        {"item": "寒玉莲种", "weight": 20, "min": 1, "max": 1},
+        {"item": "妖兽内丹", "weight": 15, "min": 1, "max": 2},
+        {"item": "赤铁矿", "weight": 10, "min": 1, "max": 2}
+      ],
+      "rare_drops": [
+        {"item": "培元丹", "kind": "pill", "weight": 28},
+        {"item": "筑基丹", "kind": "pill", "weight": 24},
+        {"item": "小回生丹", "kind": "pill", "weight": 18},
+        {"item": "赤焰花种", "kind": "item", "weight": 16},
+        {"item": "玄铁甲", "kind": "item", "weight": 14}
+      ]
+    },
+    {
+      "id": 3,
+      "key": "wanyao",
+      "name": "万妖深林",
+      "danger_label": "较高危",
+      "required_level": 6,
+      "base_exp_per_min": 95,
+      "base_gold_per_min": 48,
+      "base_encounter_rate": 0.18,
+      "base_danger_rate": 0.16,
+      "description": "古木参天兽吼连绵，深处藏有百年灵泉与妖王宝藏。",
+      "normal_drops": [
+        {"item": "寒玉莲", "weight": 28, "min": 1, "max": 2},
+        {"item": "赤焰花种", "weight": 24, "min": 1, "max": 2},
+        {"item": "紫云参种", "weight": 18, "min": 1, "max": 1},
+        {"item": "千年灵芝", "weight": 16, "min": 1, "max": 1},
+        {"item": "玄铁晶", "weight": 14, "min": 1, "max": 2}
+      ],
+      "rare_drops": [
+        {"item": "玄灵丹", "kind": "pill", "weight": 26},
+        {"item": "金丹破境丹", "kind": "pill", "weight": 24},
+        {"item": "碧灵丹", "kind": "pill", "weight": 20},
+        {"item": "回生丹", "kind": "pill", "weight": 15},
+        {"item": "灵纹护甲", "kind": "item", "weight": 15}
+      ]
+    },
+    {
+      "id": 4,
+      "key": "xuanbing",
+      "name": "玄冰地宫",
+      "danger_label": "高危",
+      "required_level": 10,
+      "base_exp_per_min": 175,
+      "base_gold_per_min": 88,
+      "base_encounter_rate": 0.23,
+      "base_danger_rate": 0.22,
+      "description": "极寒古修洞府，阵纹残存却威力骇人，冰封着无数灵丹典籍。",
+      "normal_drops": [
+        {"item": "赤焰花", "weight": 26, "min": 1, "max": 2},
+        {"item": "紫云参", "weight": 24, "min": 1, "max": 2},
+        {"item": "紫云参种", "weight": 20, "min": 1, "max": 2},
+        {"item": "九叶仙芝种", "weight": 16, "min": 1, "max": 1},
+        {"item": "星辰砂", "weight": 14, "min": 1, "max": 2}
+      ],
+      "rare_drops": [
+        {"item": "紫府丹", "kind": "pill", "weight": 25},
+        {"item": "元婴破境丹", "kind": "pill", "weight": 22},
+        {"item": "黄龙丹", "kind": "pill", "weight": 20},
+        {"item": "九叶仙芝种", "kind": "item", "weight": 18},
+        {"item": "紫电青霜剑", "kind": "item", "weight": 15}
+      ]
+    },
+    {
+      "id": 5,
+      "key": "taigu",
+      "name": "上古遗迹",
+      "danger_label": "极危",
+      "required_level": 14,
+      "base_exp_per_min": 320,
+      "base_gold_per_min": 160,
+      "base_encounter_rate": 0.28,
+      "base_danger_rate": 0.28,
+      "description": "太古仙战残墟，空间裂隙纵横，一步天堂一步深渊。",
+      "normal_drops": [
+        {"item": "紫云参", "weight": 26, "min": 1, "max": 3},
+        {"item": "九叶仙芝", "weight": 24, "min": 1, "max": 2},
+        {"item": "九叶仙芝种", "weight": 22, "min": 1, "max": 2},
+        {"item": "龙鳞碎片", "weight": 15, "min": 1, "max": 2},
+        {"item": "凤凰羽", "weight": 13, "min": 1, "max": 1}
+      ],
+      "rare_drops": [
+        {"item": "化神破境丹", "kind": "pill", "weight": 24},
+        {"item": "炼虚破境丹", "kind": "pill", "weight": 20},
+        {"item": "天灵丹", "kind": "pill", "weight": 20},
+        {"item": "九转回生丹", "kind": "pill", "weight": 16},
+        {"item": "仙灵战甲", "kind": "item", "weight": 10},
+        {"item": "太虚古经", "kind": "item", "weight": 10}
+      ]
+    }
+  ],
+  "events": {
+    "normal": [
+      {"title": "沿途采撷", "desc": "此行风平浪静，你稳步打坐悟道并搜罗沿途灵材，收获颇丰。"},
+      {"title": "灵泉小憩", "desc": "偶遇一处无主浅灵泉，你吐纳调息半日，修为凝实不少。"},
+      {"title": "散修集市", "desc": "路遇云游散修，以灵气印证道法并顺手置换了些许灵石与材料。"}
+    ],
+    "encounter": [
+      {"title": "古修遗府", "desc": "你在断壁残垣后误触隐秘阵眼，竟开启一座尘封石室，满载极品珍宝而归！", "mult_min": 1.6, "mult_max": 2.0},
+      {"title": "灵兽献宝", "desc": "你顺手搭救一只受伤灵狐，灵狐衔来尘封玉盒相赠，灵光冲霄！", "mult_min": 1.55, "mult_max": 1.9},
+      {"title": "天地顿悟", "desc": "骤雨初歇见紫气东来，你立于危崖顿悟半刻，顺手摘得天材地宝！", "mult_min": 1.65, "mult_max": 2.1}
+    ],
+    "danger": [
+      {"title": "误入杀阵", "desc": "你不慎踏入残破古阵，拼尽灵力破阵而出，狼狈逃回，本次收益折损过半！", "mult": 0.5},
+      {"title": "妖潮突袭", "desc": "深处突发狂暴妖兽群，你边战边退勉强突围，沿途收获散落大半！", "mult": 0.5},
+      {"title": "劫修伏击", "desc": "归途中遭蒙面劫修埋伏，一番恶战虽保住性命，却不得不舍弃半数战利品脱身！", "mult": 0.5}
+    ]
+  }
+}

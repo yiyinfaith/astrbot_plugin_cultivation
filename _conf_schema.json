@@ -1,0 +1,218 @@
+{
+  "access": {
+    "description": "访问控制",
+    "type": "object",
+    "hint": "限制插件仅在指定群聊生效；留空则所有群聊和私聊均可用。",
+    "items": {
+      "whitelist_groups": {
+        "description": "群聊白名单",
+        "type": "list",
+        "hint": "填写允许游玩修仙的群号列表；留空表示不限制群聊。",
+        "default": []
+      }
+    }
+  },
+  "cultivation": {
+    "description": "修炼与突破",
+    "type": "object",
+    "hint": "控制新修士起步资源、每日签到、闭关增速和破境风险。",
+    "items": {
+      "initial_gold": {
+        "description": "初始灵石",
+        "type": "int",
+        "hint": "新修士首次入道时自动赠送的灵石数量。",
+        "default": 500
+      },
+      "base_exp_per_minute": {
+        "description": "闭关基础修为/分钟",
+        "type": "int",
+        "hint": "炼气初期每分钟闭关可获得的基础修为，会随灵根和心法倍率放大。",
+        "default": 100
+      },
+      "check_in_gold_min": {
+        "description": "签到最少灵石",
+        "type": "int",
+        "hint": "每日签到随机灵石奖励的下限。",
+        "default": 100
+      },
+      "check_in_gold_max": {
+        "description": "签到最多灵石",
+        "type": "int",
+        "hint": "每日签到随机灵石奖励的上限。",
+        "default": 500
+      },
+      "breakthrough_death_min": {
+        "description": "破境陨落最低概率",
+        "type": "float",
+        "hint": "突破失败时最低陨落概率（例如 0.01 代表 1%）。",
+        "default": 0.01
+      },
+      "breakthrough_death_max": {
+        "description": "破境陨落最高概率",
+        "type": "float",
+        "hint": "突破失败时最高陨落概率（例如 0.1 代表 10%）。",
+        "default": 0.1
+      },
+      "rebirth_cooldown_days": {
+        "description": "重修冷却天数",
+        "type": "int",
+        "hint": "弃道重修后再次重修需要间隔的天数。",
+        "default": 7
+      }
+    }
+  },
+  "shop": {
+    "description": "三阁商店",
+    "type": "object",
+    "hint": "控制丹阁、器阁、百宝阁的刷新周期、货架数量和浮动折扣。",
+    "items": {
+      "refresh_hours": {
+        "description": "刷新周期（小时）",
+        "type": "int",
+        "hint": "每隔多少小时自动刷新一次三阁商品。",
+        "default": 6
+      },
+      "pill_count": {
+        "description": "丹阁商品数量",
+        "type": "int",
+        "hint": "每次刷新丹阁上架的商品种类数。",
+        "default": 10
+      },
+      "weapon_count": {
+        "description": "器阁商品数量",
+        "type": "int",
+        "hint": "每次刷新器阁上架的兵器种类数。",
+        "default": 10
+      },
+      "treasure_count": {
+        "description": "百宝阁商品数量",
+        "type": "int",
+        "hint": "每次刷新百宝阁上架的法宝/功法/储物戒种类数。",
+        "default": 15
+      },
+      "discount_min": {
+        "description": "最低价格倍率",
+        "type": "float",
+        "hint": "商店随机折扣下限（0.8 代表 8 折）。",
+        "default": 0.8
+      },
+      "discount_max": {
+        "description": "最高价格倍率",
+        "type": "float",
+        "hint": "商店随机溢价上限（1.2 代表 1.2 倍原价）。",
+        "default": 1.2
+      }
+    }
+  },
+  "adventure": {
+    "description": "历练系统",
+    "type": "object",
+    "hint": "统一挂机历练系统的收益与冷却倍率，地图越险、行程越长，奇遇与遇险概率越高。",
+    "items": {
+      "reward_multiplier": {
+        "description": "历练收益倍率",
+        "type": "float",
+        "hint": "全局放大或缩小历练获得的修为和灵石（1.0 为默认平衡值）。",
+        "default": 1.0
+      },
+      "duration_scale": {
+        "description": "历练耗时倍率",
+        "type": "float",
+        "hint": "缩短或拉长短/中/长途历练时间（例如 0.5 代表时间减半，测试或快节奏群适用）。",
+        "default": 1.0
+      },
+      "cooldown_minutes": {
+        "description": "历练休整冷却（分钟）",
+        "type": "int",
+        "hint": "完成一次历练后需要休整多少分钟才能再次出发（0 表示无冷却）。",
+        "default": 5
+      }
+    }
+  },
+  "farm": {
+    "description": "随身灵田",
+    "type": "object",
+    "hint": "独立随身药园的浇水、偷菜和生长节奏参数。",
+    "items": {
+      "growth_speed_multiplier": {
+        "description": "灵田生长速度倍率",
+        "type": "float",
+        "hint": "放大灵草成熟速度（1.0 为默认，2.0 代表成熟时间缩短一半）。",
+        "default": 1.0
+      },
+      "daily_water_limit": {
+        "description": "每日浇水得奖上限",
+        "type": "int",
+        "hint": "每天帮群友浇水最多可领取多少次修为和灵石答谢。",
+        "default": 10
+      },
+      "daily_steal_limit": {
+        "description": "每日偷菜次数上限",
+        "type": "int",
+        "hint": "每天最多尝试偷取群友灵田多少次。",
+        "default": 8
+      },
+      "steal_fail_rate": {
+        "description": "偷菜被抓概率",
+        "type": "float",
+        "hint": "偷菜触发护园灵犬咬伤并全群通报的基础概率（0.25 代表 25%）。",
+        "default": 0.25
+      }
+    }
+  },
+  "spirit_root": {
+    "description": "灵根权重与速率",
+    "type": "object",
+    "hint": "控制入道抽取各档灵根的相对概率和修炼倍率，数值越大越容易抽中。",
+    "items": {
+      "weight_pseudo": {
+        "description": "伪灵根权重",
+        "type": "int",
+        "hint": "修炼倍率 0.5x 的伪灵根抽取权重。",
+        "default": 2
+      },
+      "weight_four": {
+        "description": "四灵根权重",
+        "type": "int",
+        "hint": "修炼倍率 0.7x 的四灵根抽取权重。",
+        "default": 12
+      },
+      "weight_three": {
+        "description": "三灵根权重",
+        "type": "int",
+        "hint": "修炼倍率 0.9x 的三灵根抽取权重。",
+        "default": 35
+      },
+      "weight_double": {
+        "description": "双灵根权重",
+        "type": "int",
+        "hint": "修炼倍率 1.1x 的双灵根抽取权重。",
+        "default": 100
+      },
+      "weight_single": {
+        "description": "单灵根权重",
+        "type": "int",
+        "hint": "修炼倍率 1.3x 的五行单灵根抽取权重。",
+        "default": 180
+      },
+      "weight_variant": {
+        "description": "变异灵根权重",
+        "type": "int",
+        "hint": "修炼倍率 1.5x 的风/雷/冰变异灵根权重。",
+        "default": 25
+      },
+      "weight_heaven": {
+        "description": "天灵根权重",
+        "type": "int",
+        "hint": "修炼倍率 1.8x 的天灵根权重。",
+        "default": 8
+      },
+      "weight_legend": {
+        "description": "混沌/传说灵根权重",
+        "type": "int",
+        "hint": "修炼倍率 2.0x~2.5x 的极品灵根与先天道体总权重。",
+        "default": 4
+      }
+    }
+  }
+}
