@@ -244,7 +244,7 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
         ):
             r = await run_cmd(cmd(FakeEvent("lk1", text)))
             self.assertIn("已锁定", r[0])
-        r = await run_cmd(self.plugin.cmd_gift(FakeEvent("lk1", "修仙赠予 炼气丹", at_ids=["lk2"])))
+        r = await run_cmd(self.plugin.cmd_gift(FakeEvent("lk1", "修仙赠送 炼气丹", at_ids=["lk2"])))
         self.assertIn("已锁定", r[0])
         self.assertEqual((await self.plugin.db.get_player("lk1")).get_pills_inventory()["炼气丹"], 3)
 
@@ -255,7 +255,7 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("已售出", r[0])
         after = await self.plugin.db.get_player("lk1")
         self.assertEqual(after.gold - gold0, max(20, price // 2))
-        r = await run_cmd(self.plugin.cmd_gift(FakeEvent("lk1", "修仙赠予 炼气丹 1", at_ids=["lk2"])))
+        r = await run_cmd(self.plugin.cmd_gift(FakeEvent("lk1", "修仙赠送 炼气丹 1", at_ids=["lk2"])))
         self.assertIn("赠礼已直接送达", r[0])
         self.assertEqual((await self.plugin.db.get_player("lk2")).get_pills_inventory().get("炼气丹"), 1)
         r = await run_cmd(self.plugin.cmd_discard(FakeEvent("lk1", "修仙丢弃 炼气丹 1")))

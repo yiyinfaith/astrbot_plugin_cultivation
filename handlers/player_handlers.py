@@ -66,7 +66,7 @@ class PlayerHandlers:
             "• 修仙出售 <名|全部> [数] / 修仙丢弃 <名> [数] — 「全部」一键卖光未锁定灵草",
             "• 修仙物品信息 <名> — 查任意物品、丹药、灵草、种子（丹药附丹方）",
             "• 修仙锁定 [名] / 修仙解锁 <名> — 锁住的物品不会被出售、丢弃或赠送",
-            "• 修仙赠予 @道友 <名> [数] — 直接送达对方背包",
+            "• 修仙赠送 @道友 <名> [数] — 直接送达对方背包",
             "",
             "【社交与排行】",
             "• 修仙决斗 @道友 — 败者损失修为与灵石",
@@ -212,7 +212,7 @@ class PlayerHandlers:
             f"浇水 {water_used}/{st.farm_daily_water_limit}",
             f"偷菜 {steal_used}/{st.farm_daily_steal_limit}",
             f"帮除虫 {pest_used}/{st.farm_daily_pest_reward_limit}",
-            f"赠予 {gift_used}/{InventoryHandlers.DAILY_GIFT_LIMIT}",
+            f"赠送 {gift_used}/{InventoryHandlers.DAILY_GIFT_LIMIT}",
             f"施毒 {poison_used}/{InventoryHandlers.DAILY_POISON_LIMIT}",
         ]
         cds = []

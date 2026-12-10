@@ -276,13 +276,13 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(farm_out[0], list)
         self.assertTrue(farm_out[0][-1].data.startswith(b"\xff\xd8\xff"))
 
-        # 验证赠予直接到账（需炼气三层防小号，达到后直接入账对方背包）
+        # 验证赠送直接到账（需炼气三层防小号，达到后直接入账对方背包）
         f1_now = await self.plugin.db.get_player("f1")
         self.plugin.pill_mgr.add_pill(f1_now, "炼气丹", 2)
         await self.plugin.db.update_player(f1_now)
         # 0级拦截防小号
         gift_block = await run_cmd(
-            self.plugin.cmd_gift(FakeEvent("f1", "修仙赠予 炼气丹 1", at_ids=["f2"]))
+            self.plugin.cmd_gift(FakeEvent("f1", "修仙赠送 炼气丹 1", at_ids=["f2"]))
         )
         self.assertIn("防小号", gift_block[0])
         # 升至炼气三层后直接送达
@@ -290,7 +290,7 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         f1_now.level_index = 2
         await self.plugin.db.update_player(f1_now)
         gift_res = await run_cmd(
-            self.plugin.cmd_gift(FakeEvent("f1", "修仙赠予 炼气丹 1", at_ids=["f2"]))
+            self.plugin.cmd_gift(FakeEvent("f1", "修仙赠送 炼气丹 1", at_ids=["f2"]))
         )
         self.assertIn("直接送达", gift_res[0])
         self.assertEqual((await self.plugin.db.get_player("f1")).get_pills_inventory().get("炼气丹"), 1)

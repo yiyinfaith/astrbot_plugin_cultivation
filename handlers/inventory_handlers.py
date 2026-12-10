@@ -1,4 +1,4 @@
-"""使用/卸下、炼丹、商店、背包、通用锁与赠予指令处理器（严禁在事务块内 yield）。"""
+"""使用/卸下、炼丹、商店、背包、通用锁与赠送指令处理器（严禁在事务块内 yield）。"""
 
 from __future__ import annotations
 
@@ -395,7 +395,7 @@ class InventoryHandlers:
             return f"【{name}】正在使用中，请先「修仙使用」别的背包换下它。"
         return ""
 
-    # ==================== 背包、回收与赠予 ====================
+    # ==================== 背包、回收与赠送 ====================
 
     def _next_bag_hint(self, player) -> str:
         cap = self.p.ring_mgr.get_capacity(player)
@@ -493,7 +493,7 @@ class InventoryHandlers:
             "",
             self._next_bag_hint(player),
             "筛选：修仙背包 <分类|关键词>（分类：丹药/灵草/种子/兵器/装备/功法/材料/背包）",
-            "操作：修仙使用 <名> [数]｜修仙卸下 <部位|名>｜修仙出售 <名> [数]｜修仙锁定 <名>｜修仙赠予 @道友 <名> [数]",
+            "操作：修仙使用 <名> [数]｜修仙卸下 <部位|名>｜修仙出售 <名> [数]｜修仙锁定 <名>｜修仙赠送 @道友 <名> [数]",
         ]
         yield event.plain_result("\n".join(lines))
 
@@ -592,17 +592,17 @@ class InventoryHandlers:
             clean_args = clean_args[1:]
 
         if not target_id or not clean_args:
-            yield event.plain_result("用法：修仙赠予 @道友 <物品名> [数量]（赠礼直接到账）")
+            yield event.plain_result("用法：修仙赠送 @道友 <物品名> [数量]（赠礼直接到账）")
             return
         if target_id == uid:
-            yield event.plain_result("不能给自己赠予物品。")
+            yield event.plain_result("不能给自己赠送物品。")
             return
         item_name = clean_args[0]
         count = parse_strict_positive_int(
             clean_args[1] if len(clean_args) > 1 else None, default=1, max_val=999
         )
         if count is None:
-            yield event.plain_result("赠予数量必须为 1~999 之间的正整数。")
+            yield event.plain_result("赠送数量必须为 1~999 之间的正整数。")
             return
 
         async with self.p.db.transaction():
@@ -611,19 +611,19 @@ class InventoryHandlers:
             if not sender:
                 reply = "请先发送「修仙注册」踏入仙途。"
             elif not receiver:
-                reply = "对方尚未入道，无法赠予。"
+                reply = "对方尚未入道，无法赠送。"
             elif item_name in await self._locked_set(uid):
                 reply = f"【{item_name}】已锁定，无法赠送。如需赠送请先「修仙解锁 {item_name}」。"
             elif sender.level_index < self.MIN_GIFT_LEVEL:
                 need = self.p.config_manager.get_level_name(
                     self.MIN_GIFT_LEVEL, sender.cultivation_type
                 )
-                reply = f"为防小号套利，赠予物品需先修炼至【{need}】境界。"
+                reply = f"为防小号套利，赠送物品需先修炼至【{need}】境界。"
             else:
                 day = today_str()
                 used = await self.p.db.get_daily_counter(uid, "gift_send", day)
                 if used >= self.DAILY_GIFT_LIMIT:
-                    reply = f"今日赠予次数已达上限（{used}/{self.DAILY_GIFT_LIMIT}），明日再来吧。"
+                    reply = f"今日赠送次数已达上限（{used}/{self.DAILY_GIFT_LIMIT}），明日再来吧。"
                 else:
                     if self.p.config_manager.is_pill(item_name):
                         ok, err = self.p.pill_mgr.remove_pill(sender, item_name, count)
@@ -646,7 +646,7 @@ class InventoryHandlers:
                         await self.p.db.update_player(receiver)
                         reply = (
                             f"🎁 赠礼已直接送达！（今日已赠 {used + 1}/{self.DAILY_GIFT_LIMIT}）\n"
-                            f"【{sender.user_name}】赠予【{receiver.user_name}】的【{item_name}】x{count} 已自动收入对方{dest}。"
+                            f"【{sender.user_name}】赠送【{receiver.user_name}】的【{item_name}】x{count} 已自动收入对方{dest}。"
                         )
         yield event.plain_result(reply)
 

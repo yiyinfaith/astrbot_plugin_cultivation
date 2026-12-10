@@ -231,7 +231,7 @@ class CultivationPlugin(Star):
         async for r in self._guard(event, self.inventory_h.handle_unlock_item(event)):
             yield r
 
-    @filter.command("修仙赠予")
+    @filter.command("修仙赠送")
     async def cmd_gift(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.inventory_h.handle_gift(event)):
             yield r

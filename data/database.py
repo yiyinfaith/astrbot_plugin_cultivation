@@ -870,7 +870,7 @@ class DataBase:
             rows = await cur.fetchall()
             return [dict(r) for r in rows]
 
-    # ==================== 赠予 / 战斗冷却 / 双修 / 系统键值 ====================
+    # ==================== 赠送 / 战斗冷却 / 双修 / 系统键值 ====================
 
     async def create_pending_gift(
         self,
@@ -918,7 +918,7 @@ class DataBase:
         await self._maybe_commit()
 
     async def cleanup_expired_requests(self) -> Tuple[int, int]:
-        """清理过期赠予和双修请求，返回 (清理赠予数, 清理双修请求数)。"""
+        """清理过期赠送和双修请求，返回 (清理赠送数, 清理双修请求数)。"""
         now = int(time.time())
         async with self.transaction() as conn:
             c1 = await conn.execute("DELETE FROM pending_gifts WHERE expires_at <= ?", (now,))

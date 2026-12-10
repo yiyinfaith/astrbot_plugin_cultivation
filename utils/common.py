@@ -65,7 +65,7 @@ def extract_target_user_id(
         if qq and qq != self_id:
             return qq
 
-    # 兼容参数中直接传用户 ID（过滤 self_id；多参指令如赠予时仅看首位防止把数量误判为 ID）
+    # 兼容参数中直接传用户 ID（过滤 self_id；多参指令如赠送时仅看首位防止把数量误判为 ID）
     candidates = extra_args if extra_args is not None else get_command_args(event)
     scan = candidates[:1] if first_arg_only else candidates
     for token in scan:
@@ -94,7 +94,7 @@ def parse_positive_int(text: Optional[str], default: int = 1, max_val: int = 999
 def parse_strict_positive_int(
     text: Optional[str], *, default: Optional[int] = 1, max_val: int = 99999
 ) -> Optional[int]:
-    """严格正整数解析（适用于购买/出售/丢弃/赠予/服丹/炼丹等变更资产的操作）：
+    """严格正整数解析（适用于购买/出售/丢弃/赠送/服丹/炼丹等变更资产的操作）：
     未传参返回 default；传入 0、负数、非数字或超上限时返回 None 交由上层明确报错，绝不静默当 1 处理。
     """
     if text is None or not str(text).strip():
