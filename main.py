@@ -28,7 +28,7 @@ from .managers.spirit_farm_manager import SpiritFarmManager
 from .webui import CultivationAdminAPI
 
 PLUGIN_NAME = "astrbot_plugin_cultivation"
-PLUGIN_VERSION = "1.1.0"
+PLUGIN_VERSION = "1.2.0"
 
 
 class CultivationPlugin(Star):
@@ -61,7 +61,12 @@ class CultivationPlugin(Star):
             self.db, self.config_manager, self.ring_mgr, self.pill_mgr
         )
         self.adventure_mgr = AdventureManager(
-            self.db, self.config_manager, self.settings, self.ring_mgr, self.pill_mgr
+            self.db,
+            self.config_manager,
+            self.settings,
+            self.ring_mgr,
+            self.pill_mgr,
+            self.cultivation_mgr,
         )
         self.farm_mgr = SpiritFarmManager(
             self.db, self.config_manager, self.settings, self.ring_mgr
@@ -251,6 +256,11 @@ class CultivationPlugin(Star):
         async for r in self._guard(event, self.inventory_h.handle_discard(event)):
             yield r
 
+    @filter.command("修仙出售")
+    async def cmd_sell_item(self, event: AstrMessageEvent):
+        async for r in self._guard(event, self.inventory_h.handle_sell_item(event)):
+            yield r
+
     @filter.command("修仙搜物")
     async def cmd_search(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.inventory_h.handle_search(event)):
@@ -358,6 +368,11 @@ class CultivationPlugin(Star):
     @filter.command("修仙解草")
     async def cmd_unlock_herb(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.gameplay_h.handle_unlock_herb(event)):
+            yield r
+
+    @filter.command("修仙灵草")
+    async def cmd_herb_list(self, event: AstrMessageEvent):
+        async for r in self._guard(event, self.gameplay_h.handle_herb_list(event)):
             yield r
 
     # ==================== PVP / 双修 / 排行榜指令 ====================

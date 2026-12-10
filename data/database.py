@@ -967,3 +967,16 @@ class DataBase:
             (key, str(value), int(time.time())),
         )
         await self._maybe_commit()
+
+    async def get_daily_counter(self, user_id: str, action: str, day_key: str) -> int:
+        val = await self.get_system_config(f"daily:{action}:{user_id}:{day_key}")
+        try:
+            return int(val) if val is not None else 0
+        except ValueError:
+            return 0
+
+    async def increment_daily_counter(self, user_id: str, action: str, day_key: str, delta: int = 1) -> int:
+        cur = await self.get_daily_counter(user_id, action, day_key)
+        nxt = cur + int(delta)
+        await self.set_system_config(f"daily:{action}:{user_id}:{day_key}", str(nxt))
+        return nxt

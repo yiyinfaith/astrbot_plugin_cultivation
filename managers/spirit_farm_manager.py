@@ -213,6 +213,42 @@ class SpiritFarmManager:
             )
         return "\n".join(lines)
 
+    async def format_herb_inventory(self, user_id: str) -> str:
+        """快捷展示玩家持有的全部普通与变异灵草、单价、锁定状态及总估值。"""
+        player = await self.db.get_player(user_id)
+        if not player:
+            return "请先发送「修仙注册」踏入仙途。"
+        profile = await self.db.get_or_create_farm_profile(user_id, self.initial_plots)
+        locked = set(profile.locked_herbs)
+        items = player.get_storage_ring_items()
+
+        rows: List[str] = []
+        total_val = 0
+        for hname in self.config_manager.get_all_herb_names():
+            qty = items.get(hname, 0)
+            if qty <= 0:
+                continue
+            info = self.config_manager.get_herb_info(hname)
+            if not info:
+                continue
+            val = int(info["sell_price"]) * qty
+            total_val += val
+            lk = "🔒" if hname in locked else ""
+            rare = "✨" if info["is_rare"] else ""
+            bt = f"｜破境+{info['breakthrough_bonus']}%" if info["breakthrough_bonus"] else ""
+            rows.append(
+                f"• {lk}{rare}{hname} ×{qty}｜卖 {info['sell_price']}石/株｜吃 +{info['eat_exp']}修为{bt}"
+            )
+        if not rows:
+            return "🌿 你的储物戒中目前还没有灵田灵草，快去「修仙种植」和「修仙收获」吧！"
+        lines = [
+            f"🌿 【{player.user_name}的灵草仓库】总估值：{total_val:,} 灵石",
+            *rows,
+            "",
+            "快捷操作：修仙服用灵草 <名> [数]｜修仙出售灵草 <名|全部>｜修仙锁草/修仙解草 <名>",
+        ]
+        return "\n".join(lines)
+
     async def format_farm_view(self, viewer_id: str, target_id: Optional[str] = None) -> str:
         uid = str(target_id or viewer_id)
         is_self = uid == str(viewer_id)

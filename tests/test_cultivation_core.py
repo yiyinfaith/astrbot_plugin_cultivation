@@ -131,7 +131,7 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(ok, craft_msg)
         p = await self.plugin.db.get_player("u2")
         self.assertEqual(p.get_storage_ring_items().get("青灵草"), 2)
-        self.assertEqual(p.get_pills_inventory().get("炼气丹"), 1)
+        self.assertEqual(p.get_pills_inventory().get("炼气丹"), 2)
 
     async def test_unified_adventure_risk_scaling_and_outcomes(self):
         await run_cmd(self.plugin.cmd_register(FakeEvent("u3", "修仙注册", "行者")))
@@ -269,9 +269,18 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(farm_out[0], list)
         self.assertTrue(farm_out[0][-1].data.startswith(b"\xff\xd8\xff"))
 
-        # 验证赠予直接到账（无需接收/拒绝）
+        # 验证赠予直接到账（需炼气三层防小号，达到后直接入账对方背包）
         f1_now = await self.plugin.db.get_player("f1")
         self.plugin.pill_mgr.add_pill(f1_now, "炼气丹", 2)
+        await self.plugin.db.update_player(f1_now)
+        # 0级拦截防小号
+        gift_block = await run_cmd(
+            self.plugin.cmd_gift(FakeEvent("f1", "修仙赠予 炼气丹 1", at_ids=["f2"]))
+        )
+        self.assertIn("防小号", gift_block[0])
+        # 升至炼气三层后直接送达
+        f1_now = await self.plugin.db.get_player("f1")
+        f1_now.level_index = 2
         await self.plugin.db.update_player(f1_now)
         gift_res = await run_cmd(
             self.plugin.cmd_gift(FakeEvent("f1", "修仙赠予 炼气丹 1", at_ids=["f2"]))
@@ -279,6 +288,97 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("直接送达", gift_res[0])
         self.assertEqual((await self.plugin.db.get_player("f1")).get_pills_inventory().get("炼气丹"), 1)
         self.assertEqual((await self.plugin.db.get_player("f2")).get_pills_inventory().get("炼气丹"), 1)
+
+        # 验证灵草仓库速览 & 淘汰装备 5 折回收
+        self.plugin.ring_mgr.add_item(f1_now, "青铜剑", 1)
+        self.plugin.ring_mgr.add_item(f1_now, "青灵草", 3)
+        await self.plugin.db.update_player(f1_now)
+        herb_view = await run_cmd(self.plugin.cmd_herb_list(FakeEvent("f1", "修仙灵草")))
+        self.assertIn("灵草仓库", herb_view[0])
+        gold_before_rec = (await self.plugin.db.get_player("f1")).gold
+        sell_eq = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("f1", "修仙出售 青铜剑 1")))
+        self.assertIn("坊市回收", sell_eq[0])
+        self.assertGreater((await self.plugin.db.get_player("f1")).gold, gold_before_rec)
+
+    async def test_balance_and_bugfix_invariants(self):
+        cm = self.plugin.config_manager
+        # 1. 所有历练地图的常规与极品掉落必须 100% 存在于真实图鉴中
+        for m in self.plugin.adventure_mgr.maps:
+            for pool_key in ("normal_drops", "rare_drops"):
+                for drop in m[pool_key]:
+                    name = drop["item"]
+                    self.assertIsNotNone(
+                        cm.get_item_by_name(name),
+                        f"历练地图 {m['name']} 掉落了图鉴不存在的幽灵物品: {name}",
+                    )
+
+        # 2. 所有修为丹炼丹配方期望收益必须高于直接生吃原料（禁止倒挂）
+        for r in cm.alchemy_recipes:
+            pill = cm.get_pill_by_name(r["name"])
+            self.assertIsNotNone(pill, f"丹方成品不在图鉴中: {r['name']}")
+            if pill.get("subtype") == "exp":
+                raw_eat = sum(
+                    int(cm.get_herb_info(k)["eat_exp"]) * int(v)
+                    for k, v in r["materials"].items()
+                    if cm.get_herb_info(k)
+                )
+                ev_exp = int(pill["exp_gain"]) * int(r.get("output_count", 1)) * (int(r["success_rate"]) / 100.0)
+                self.assertGreater(
+                    ev_exp,
+                    raw_eat * 1.25,
+                    f"炼丹配方 {r['name']} 收益倒挂: 期望 {ev_exp} <= 原料生吃 {raw_eat}",
+                )
+
+        # 3. 突破属性增量精准读取真实字段 + 失败积累悟道保底
+        await run_cmd(self.plugin.cmd_register(FakeEvent("b1", "修仙注册", "验算修士")))
+        p = await self.plugin.db.get_player("b1")
+        p.level_index = 9
+        p.experience = 999999
+        old_sq = p.max_spiritual_qi
+        old_md = p.magic_damage
+        # 先测失败保底
+        with patch("random.random", return_value=0.99):
+            ok_f, msg_f, _ = self.plugin.breakthrough_mgr.attempt_breakthrough(p)
+        self.assertTrue(ok_f)
+        self.assertGreaterEqual(p.level_up_rate, 5)
+        # 再测成功精准读取 level_config[10] 字段（breakthrough_spiritual_qi_gain=180, magic_damage_gain=27）
+        p.experience = 999999
+        with patch("random.random", return_value=0.01):
+            ok_s, msg_s, _ = self.plugin.breakthrough_mgr.attempt_breakthrough(p)
+        self.assertTrue(ok_s)
+        self.assertEqual(p.level_index, 10)
+        self.assertEqual(p.max_spiritual_qi - old_sq, 180)
+        self.assertEqual(p.magic_damage - old_md, 27)
+
+        # 4. 旧法器 equip_effects 解析正确（戮仙剑阵 attack=800, defense=200）
+        lx = self.plugin.equipment_mgr.resolve_item("戮仙剑阵")
+        self.assertIsNotNone(lx)
+        self.assertEqual(lx.magic_damage, 800)
+        self.assertEqual(lx.magic_defense, 200)
+
+        # 5. utility_pills.json 全子类生效：定魂丹护盾免疫霉运丹，无盾时霉运丹真实扣破境率
+        p.level_index = 20
+        self.plugin.pill_mgr.add_pill(p, "定魂丹", 1)
+        self.plugin.pill_mgr.add_pill(p, "霉运丹", 2)
+        ok1, m1 = self.plugin.pill_mgr.use_pill(p, "定魂丹", 1)
+        self.assertTrue(ok1, m1)
+        self.assertTrue(p.has_debuff_shield)
+        ok2, m2 = self.plugin.pill_mgr.use_pill(p, "霉运丹", 1)
+        self.assertTrue(ok2)
+        self.assertIn("定魂护盾", m2)
+        self.assertFalse(p.has_debuff_shield)
+        ok3, m3 = self.plugin.pill_mgr.use_pill(p, "霉运丹", 1)
+        self.assertTrue(ok3)
+        self.assertIn("霉运缠身", m3)
+        self.assertLess(self.plugin.pill_mgr.get_active_multipliers(p)["breakthrough_bonus"], 0.0)
+
+        # 6. 境界平滑曲线校验：从炼气1到混元大罗金仙基准闭关总时长应落在 25~90 天健康区间
+        total_hours = sum(
+            self.plugin.cultivation_mgr._target_hours_for_level(i)
+            for i in range(len(cm.level_config) - 1)
+        )
+        self.assertGreater(total_hours / 24.0, 25.0)
+        self.assertLess(total_hours / 24.0, 90.0)
 
     async def test_dual_cultivation_and_pvp_with_at_component(self):
         await run_cmd(self.plugin.cmd_register(FakeEvent("c1", "修仙注册", "剑修甲")))

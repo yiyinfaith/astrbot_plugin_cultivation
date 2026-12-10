@@ -1,4 +1,4 @@
-"""修炼与灵根核心管理器：入道建角、灵根随机与闭关收益计算。"""
+"""修炼与灵根核心管理器：入道建角、灵根随机与自适应平滑境界闭关成长曲线。"""
 
 from __future__ import annotations
 
@@ -90,13 +90,53 @@ class CultivationManager:
             physical_defense=p_def,
             mental_power=random.randint(90, 130),
         )
-        # 入道赠送 2 颗青灵草种，让玩家打开随身灵田就能立即种地
         player.set_storage_ring_items({"青灵草种": 2})
         return player
 
     def get_max_cultivation_minutes(self, level_index: int) -> int:
-        """闭关最长有效计息分钟数（随境界提升，最低 360 分钟 / 6 小时，最高 1440 分钟 / 24 小时）。"""
+        """闭关最长有效计息分钟数（最低 6 小时，最高 24 小时）。"""
         return min(1440, 360 + level_index * 30)
+
+    @staticmethod
+    def _target_hours_for_level(level_index: int) -> float:
+        """基准(1.0x 灵根、默认配置)突破当前小境界所需的纯闭关小时数，形成平滑放置曲线。"""
+        if level_index < 10:
+            # 炼气 1~10 层：合计约 10.5 小时（单灵根约 8 小时，第 1 天体验筑基）
+            return 0.45 + level_index * 0.13
+        if level_index < 13:
+            # 筑基 3 层：约 21 小时（约 2 天金丹）
+            return 5.0 + (level_index - 10) * 2.0
+        if level_index < 16:
+            # 金丹 3 层：约 48 小时（约 4 天元婴）
+            return 12.0 + (level_index - 13) * 4.0
+        if level_index < 19:
+            # 元婴 3 层：约 75 小时（约 6 天化神）
+            return 20.0 + (level_index - 16) * 5.0
+        if level_index < 31:
+            # 化神~大乘：每小层 28~61 小时（每大境界约 7~12 天）
+            return 28.0 + (level_index - 19) * 3.0
+        # 渡劫~仙境：约 12~16 天登顶混元大罗金仙
+        return 65.0 + (level_index - 31) * 12.0
+
+    def get_base_exp_per_minute(self, level_index: int, cultivation_type: str = "灵修") -> float:
+        """按当前境界修为跨度平滑锚定每分钟基础修为，根治后期指数级卡死。"""
+        levels = self.config_manager.get_level_data(cultivation_type)
+        cfg_scale = self.settings.base_exp_per_minute / 100.0
+        if not levels:
+            return max(1.0, float(self.settings.base_exp_per_minute))
+
+        idx = max(0, min(level_index, len(levels) - 1))
+        if idx + 1 < len(levels):
+            cur_need = int(levels[idx].get("exp_needed", 0))
+            nxt_need = int(levels[idx + 1].get("exp_needed", cur_need + 500))
+            delta = max(400, nxt_need - cur_need)
+        else:
+            prev_need = int(levels[max(0, idx - 1)].get("exp_needed", 0))
+            cur_need = int(levels[idx].get("exp_needed", 1000))
+            delta = max(1000, cur_need - prev_need)
+
+        target_mins = self._target_hours_for_level(idx) * 60.0
+        return max(10.0, (delta / target_mins) * cfg_scale)
 
     def calculate_cultivation_exp(
         self,
@@ -114,8 +154,8 @@ class CultivationManager:
         if effective_min <= 0:
             return 0, 0, elapsed_sec
 
+        base_per_min = self.get_base_exp_per_minute(player.level_index, player.cultivation_type)
         root_speed = self.get_root_speed(player.spiritual_root)
-        realm_scale = 1.0 + player.level_index * 0.22
         total_mult = root_speed * (1.0 + max(0.0, technique_bonus)) * max(0.1, pill_exp_multiplier)
-        gained = int(effective_min * self.settings.base_exp_per_minute * realm_scale * total_mult)
+        gained = int(effective_min * base_per_min * total_mult)
         return effective_min, max(1, gained), elapsed_sec

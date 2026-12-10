@@ -8,7 +8,7 @@
       "reward_mult": 1.0,
       "encounter_bonus": 0.0,
       "danger_bonus": 0.0,
-      "drop_chance": 0.45,
+      "drop_chance": 0.50,
       "description": "30分钟稳健巡游，风险较低，适合保底收菜。"
     },
     "medium": {
@@ -16,10 +16,10 @@
       "name": "中途",
       "aliases": ["中", "中途", "60", "60m"],
       "minutes": 60,
-      "reward_mult": 1.12,
+      "reward_mult": 1.15,
       "encounter_bonus": 0.08,
       "danger_bonus": 0.06,
-      "drop_chance": 0.72,
+      "drop_chance": 0.75,
       "description": "60分钟深入探索，收益与奇遇机会同步提升。"
     },
     "long": {
@@ -27,10 +27,10 @@
       "name": "长途",
       "aliases": ["长", "长途", "120", "120m"],
       "minutes": 120,
-      "reward_mult": 1.28,
+      "reward_mult": 1.32,
       "encounter_bonus": 0.18,
       "danger_bonus": 0.14,
-      "drop_chance": 0.95,
+      "drop_chance": 0.96,
       "description": "120分钟远征开盲盒，高概率遭遇奇遇爆极品，也可能遇险折损一半收益。"
     }
   },
@@ -41,8 +41,9 @@
       "name": "青云山麓",
       "danger_label": "低危",
       "required_level": 0,
+      "exp_ratio": 0.65,
       "base_exp_per_min": 28,
-      "base_gold_per_min": 14,
+      "base_gold_per_min": 16,
       "base_encounter_rate": 0.10,
       "base_danger_rate": 0.06,
       "description": "宗山外围灵气柔和，偶有散落灵草与前人遗留丹瓶。",
@@ -51,14 +52,14 @@
         {"item": "青灵草种", "weight": 25, "min": 1, "max": 2},
         {"item": "赤血草种", "weight": 15, "min": 1, "max": 1},
         {"item": "百年灵草", "weight": 15, "min": 1, "max": 1},
-        {"item": "聚灵石", "weight": 10, "min": 1, "max": 1}
+        {"item": "精铁", "weight": 10, "min": 1, "max": 2}
       ],
       "rare_drops": [
-        {"item": "聚灵丹", "kind": "pill", "weight": 30},
-        {"item": "筑基丹", "kind": "pill", "weight": 25},
-        {"item": "凝气丹", "kind": "pill", "weight": 20},
-        {"item": "寒玉莲种", "kind": "item", "weight": 15},
-        {"item": "青钢剑", "kind": "item", "weight": 10}
+        {"item": "聚灵丹", "kind": "pill", "weight": 28},
+        {"item": "筑基丹", "kind": "pill", "weight": 22},
+        {"item": "修炼加速丹", "kind": "pill", "weight": 18},
+        {"item": "寒玉莲种", "kind": "item", "weight": 16},
+        {"item": "精钢剑", "kind": "item", "weight": 16}
       ]
     },
     {
@@ -67,8 +68,9 @@
       "name": "落日峡谷",
       "danger_label": "中危",
       "required_level": 3,
-      "base_exp_per_min": 52,
-      "base_gold_per_min": 26,
+      "exp_ratio": 0.70,
+      "base_exp_per_min": 55,
+      "base_gold_per_min": 32,
       "base_encounter_rate": 0.14,
       "base_danger_rate": 0.11,
       "description": "赤岩裂谷瘴气弥漫，妖兽出没，常生赤血灵植与遗落宝匣。",
@@ -76,15 +78,15 @@
         {"item": "赤血草", "weight": 30, "min": 1, "max": 3},
         {"item": "赤血草种", "weight": 25, "min": 1, "max": 2},
         {"item": "寒玉莲种", "weight": 20, "min": 1, "max": 1},
-        {"item": "妖兽内丹", "weight": 15, "min": 1, "max": 2},
-        {"item": "赤铁矿", "weight": 10, "min": 1, "max": 2}
+        {"item": "赤炎石", "weight": 15, "min": 1, "max": 2},
+        {"item": "紫金沙", "weight": 10, "min": 1, "max": 2}
       ],
       "rare_drops": [
-        {"item": "培元丹", "kind": "pill", "weight": 28},
+        {"item": "培元丹", "kind": "pill", "weight": 26},
         {"item": "筑基丹", "kind": "pill", "weight": 24},
-        {"item": "小回生丹", "kind": "pill", "weight": 18},
+        {"item": "狂暴丹", "kind": "pill", "weight": 18},
         {"item": "赤焰花种", "kind": "item", "weight": 16},
-        {"item": "玄铁甲", "kind": "item", "weight": 14}
+        {"item": "玄铁甲", "kind": "item", "weight": 16}
       ]
     },
     {
@@ -93,8 +95,9 @@
       "name": "万妖深林",
       "danger_label": "较高危",
       "required_level": 6,
-      "base_exp_per_min": 95,
-      "base_gold_per_min": 48,
+      "exp_ratio": 0.74,
+      "base_exp_per_min": 105,
+      "base_gold_per_min": 58,
       "base_encounter_rate": 0.18,
       "base_danger_rate": 0.16,
       "description": "古木参天兽吼连绵，深处藏有百年灵泉与妖王宝藏。",
@@ -102,15 +105,15 @@
         {"item": "寒玉莲", "weight": 28, "min": 1, "max": 2},
         {"item": "赤焰花种", "weight": 24, "min": 1, "max": 2},
         {"item": "紫云参种", "weight": 18, "min": 1, "max": 1},
-        {"item": "千年灵芝", "weight": 16, "min": 1, "max": 1},
-        {"item": "玄铁晶", "weight": 14, "min": 1, "max": 2}
+        {"item": "千年人参", "weight": 16, "min": 1, "max": 1},
+        {"item": "魔核碎片", "weight": 14, "min": 1, "max": 2}
       ],
       "rare_drops": [
-        {"item": "玄灵丹", "kind": "pill", "weight": 26},
-        {"item": "金丹破境丹", "kind": "pill", "weight": 24},
+        {"item": "玄灵丹", "kind": "pill", "weight": 24},
+        {"item": "筑基丹", "kind": "pill", "weight": 24},
         {"item": "碧灵丹", "kind": "pill", "weight": 20},
-        {"item": "回生丹", "kind": "pill", "weight": 15},
-        {"item": "灵纹护甲", "kind": "item", "weight": 15}
+        {"item": "月华袍", "kind": "item", "weight": 16},
+        {"item": "碧水灵剑", "kind": "item", "weight": 16}
       ]
     },
     {
@@ -119,51 +122,133 @@
       "name": "玄冰地宫",
       "danger_label": "高危",
       "required_level": 10,
-      "base_exp_per_min": 175,
-      "base_gold_per_min": 88,
-      "base_encounter_rate": 0.23,
-      "base_danger_rate": 0.22,
+      "exp_ratio": 0.78,
+      "base_exp_per_min": 210,
+      "base_gold_per_min": 110,
+      "base_encounter_rate": 0.22,
+      "base_danger_rate": 0.20,
       "description": "极寒古修洞府，阵纹残存却威力骇人，冰封着无数灵丹典籍。",
       "normal_drops": [
         {"item": "赤焰花", "weight": 26, "min": 1, "max": 2},
         {"item": "紫云参", "weight": 24, "min": 1, "max": 2},
         {"item": "紫云参种", "weight": 20, "min": 1, "max": 2},
-        {"item": "九叶仙芝种", "weight": 16, "min": 1, "max": 1},
-        {"item": "星辰砂", "weight": 14, "min": 1, "max": 2}
+        {"item": "玄冰之核", "weight": 16, "min": 1, "max": 2},
+        {"item": "月光粉尘", "weight": 14, "min": 1, "max": 2}
       ],
       "rare_drops": [
-        {"item": "紫府丹", "kind": "pill", "weight": 25},
-        {"item": "元婴破境丹", "kind": "pill", "weight": 22},
-        {"item": "黄龙丹", "kind": "pill", "weight": 20},
-        {"item": "九叶仙芝种", "kind": "item", "weight": 18},
-        {"item": "紫电青霜剑", "kind": "item", "weight": 15}
+        {"item": "紫府丹", "kind": "pill", "weight": 24},
+        {"item": "固基丹·中", "kind": "pill", "weight": 22},
+        {"item": "结丹丹", "kind": "pill", "weight": 20},
+        {"item": "寒冰地剑", "kind": "item", "weight": 18},
+        {"item": "不动明王经", "kind": "item", "weight": 16}
       ]
     },
     {
       "id": 5,
       "key": "taigu",
       "name": "上古遗迹",
-      "danger_label": "极危",
-      "required_level": 14,
-      "base_exp_per_min": 320,
-      "base_gold_per_min": 160,
-      "base_encounter_rate": 0.28,
-      "base_danger_rate": 0.28,
-      "description": "太古仙战残墟，空间裂隙纵横，一步天堂一步深渊。",
+      "danger_label": "高危",
+      "required_level": 13,
+      "exp_ratio": 0.80,
+      "base_exp_per_min": 420,
+      "base_gold_per_min": 210,
+      "base_encounter_rate": 0.25,
+      "base_danger_rate": 0.23,
+      "description": "太古仙战残墟，空间裂隙纵横，藏有金丹结婴秘宝。",
       "normal_drops": [
         {"item": "紫云参", "weight": 26, "min": 1, "max": 3},
-        {"item": "九叶仙芝", "weight": 24, "min": 1, "max": 2},
+        {"item": "九叶仙芝", "weight": 22, "min": 1, "max": 2},
         {"item": "九叶仙芝种", "weight": 22, "min": 1, "max": 2},
-        {"item": "龙鳞碎片", "weight": 15, "min": 1, "max": 2},
-        {"item": "凤凰羽", "weight": 13, "min": 1, "max": 1}
+        {"item": "星辉晶砂", "weight": 16, "min": 1, "max": 2},
+        {"item": "幽魂草", "weight": 14, "min": 1, "max": 2}
       ],
       "rare_drops": [
-        {"item": "化神破境丹", "kind": "pill", "weight": 24},
-        {"item": "炼虚破境丹", "kind": "pill", "weight": 20},
-        {"item": "天灵丹", "kind": "pill", "weight": 20},
-        {"item": "九转回生丹", "kind": "pill", "weight": 16},
-        {"item": "仙灵战甲", "kind": "item", "weight": 10},
-        {"item": "太虚古经", "kind": "item", "weight": 10}
+        {"item": "天元丹", "kind": "pill", "weight": 24},
+        {"item": "结丹丹", "kind": "pill", "weight": 22},
+        {"item": "温丹丹·中", "kind": "pill", "weight": 20},
+        {"item": "青云天剑", "kind": "item", "weight": 18},
+        {"item": "九阳神功", "kind": "item", "weight": 16}
+      ]
+    },
+    {
+      "id": 6,
+      "key": "youming",
+      "name": "幽冥魔渊",
+      "danger_label": "极危",
+      "required_level": 16,
+      "exp_ratio": 0.82,
+      "base_exp_per_min": 850,
+      "base_gold_per_min": 420,
+      "base_encounter_rate": 0.27,
+      "base_danger_rate": 0.25,
+      "description": "元婴大能方可立足的幽冥深渊，魔气翻涌却遍布珍稀灵材与圣品遗物。",
+      "normal_drops": [
+        {"item": "九叶仙芝", "weight": 28, "min": 1, "max": 3},
+        {"item": "九叶仙芝种", "weight": 24, "min": 1, "max": 2},
+        {"item": "龙骨髓", "weight": 18, "min": 1, "max": 2},
+        {"item": "亡者之息", "weight": 16, "min": 1, "max": 2},
+        {"item": "忘川花", "weight": 14, "min": 1, "max": 2}
+      ],
+      "rare_drops": [
+        {"item": "凝婴丹", "kind": "pill", "weight": 24},
+        {"item": "太乙丹", "kind": "pill", "weight": 22},
+        {"item": "定魂丹", "kind": "pill", "weight": 18},
+        {"item": "紫霄皇剑", "kind": "item", "weight": 18},
+        {"item": "泰坦之铠", "kind": "item", "weight": 18}
+      ]
+    },
+    {
+      "id": 7,
+      "key": "lingxu",
+      "name": "灵虚古界",
+      "danger_label": "极危",
+      "required_level": 19,
+      "exp_ratio": 0.85,
+      "base_exp_per_min": 1800,
+      "base_gold_per_min": 880,
+      "base_encounter_rate": 0.29,
+      "base_danger_rate": 0.27,
+      "description": "化神境跨界而入的破碎仙界碎片，偶现帝品仙器与渡劫保命神丹。",
+      "normal_drops": [
+        {"item": "九叶仙芝", "weight": 30, "min": 2, "max": 4},
+        {"item": "九叶仙芝种", "weight": 24, "min": 1, "max": 3},
+        {"item": "龙骨髓", "weight": 20, "min": 1, "max": 3},
+        {"item": "星辉晶砂", "weight": 16, "min": 2, "max": 3},
+        {"item": "忘川花", "weight": 10, "min": 1, "max": 2}
+      ],
+      "rare_drops": [
+        {"item": "化神丹", "kind": "pill", "weight": 24},
+        {"item": "炼虚丹", "kind": "pill", "weight": 20},
+        {"item": "九转灵丹", "kind": "pill", "weight": 20},
+        {"item": "回生丹", "kind": "pill", "weight": 18},
+        {"item": "九霄帝剑", "kind": "item", "weight": 18}
+      ]
+    },
+    {
+      "id": 8,
+      "key": "jiuchong",
+      "name": "九重仙墟",
+      "danger_label": "绝险",
+      "required_level": 25,
+      "exp_ratio": 0.88,
+      "base_exp_per_min": 4200,
+      "base_gold_per_min": 1900,
+      "base_encounter_rate": 0.32,
+      "base_danger_rate": 0.30,
+      "description": "天道法则交织的终极仙墟，一步成仙一步万劫，藏有道品至宝与涅槃丹。",
+      "normal_drops": [
+        {"item": "九叶仙芝", "weight": 32, "min": 2, "max": 5},
+        {"item": "混元仙芝", "weight": 18, "min": 1, "max": 2},
+        {"item": "龙骨髓", "weight": 22, "min": 2, "max": 4},
+        {"item": "星辉晶砂", "weight": 16, "min": 2, "max": 4},
+        {"item": "忘川花", "weight": 12, "min": 2, "max": 3}
+      ],
+      "rare_drops": [
+        {"item": "合体丹", "kind": "pill", "weight": 22},
+        {"item": "龙虎丹", "kind": "pill", "weight": 22},
+        {"item": "洗髓丹", "kind": "pill", "weight": 18},
+        {"item": "涅槃重生丹", "kind": "pill", "weight": 18},
+        {"item": "太虚道剑", "kind": "item", "weight": 20}
       ]
     }
   ],

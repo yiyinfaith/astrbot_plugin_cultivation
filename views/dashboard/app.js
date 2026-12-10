@@ -298,14 +298,14 @@ function renderSidebar() {
   return `
     <aside class="sidebar">
       <div class="brand">
-        <img src="./logo.png?v=1.1.0" alt="修仙世界" />
+        <img src="./logo.png?v=1.2.0" alt="修仙世界" />
         <div>
           <strong>修仙世界</strong>
           <span>管理控制台</span>
         </div>
       </div>
       <nav class="nav">${navHtml}</nav>
-      <div class="sidebar-foot">v${esc(state.meta?.version || '1.1.0')}</div>
+      <div class="sidebar-foot">v${esc(state.meta?.version || '1.2.0')}</div>
     </aside>`;
 }
 

@@ -11,12 +11,13 @@ from ..core.equipment_manager import EquipmentManager
 from ..core.pill_manager import PillManager
 from ..data.database import DataBase
 from ..models import Player
-from ..utils.common import format_duration
+from ..utils.common import format_duration, today_str
 
 
 class CombatManager:
     SPAR_COOLDOWN = 60
     DUEL_COOLDOWN = 300
+    DAILY_DUEL_REWARD_LIMIT = 5
 
     def __init__(
         self,
@@ -134,11 +135,20 @@ class CombatManager:
             winner, logs = self._simulate(f1, f2)
             win_p, lose_p = (p1, p2) if winner == 1 else (p2, p1)
 
-            # 决斗战利品：败方掉落少量灵石（封顶 500，保护新手）并损耗部分灵气/气血
-            loot = min(500, int(lose_p.gold * 0.05))
-            lose_p.gold = max(0, lose_p.gold - loot)
-            win_p.gold += loot
-            win_p.experience += 120 + lose_p.level_index * 30
+            # 决斗战利品：每日最多领奖 5 次防小号互刷，超限仍可切磋比武
+            day = today_str()
+            used = await self.db.get_daily_counter(user_id, "duel_reward", day)
+            if used < self.DAILY_DUEL_REWARD_LIMIT:
+                loot = min(500, int(lose_p.gold * 0.05))
+                lose_p.gold = max(0, lose_p.gold - loot)
+                win_p.gold += loot
+                exp_bonus = 120 + lose_p.level_index * 30
+                win_p.experience += exp_bonus
+                await self.db.increment_daily_counter(user_id, "duel_reward", day, 1)
+                reward_line = f"🏆 【{win_p.user_name}】大获全胜！夺得战利品 {loot:,} 灵石、修为 +{exp_bonus:,}（今日决斗领奖 {used + 1}/{self.DAILY_DUEL_REWARD_LIMIT}）"
+            else:
+                reward_line = f"🏆 【{win_p.user_name}】大获全胜！（今日决斗领奖次数已满 {self.DAILY_DUEL_REWARD_LIMIT} 次，本场不计战利品）"
+
             lose_p.spiritual_qi = max(int(lose_p.max_spiritual_qi * 0.3), int(lose_p.spiritual_qi * 0.7))
             lose_p.blood_qi = max(int(lose_p.max_blood_qi * 0.3), int(lose_p.blood_qi * 0.7))
 
@@ -153,6 +163,6 @@ class CombatManager:
                     f"🔥 【生死擂台 · 决斗】\n"
                     f"{p1.user_name}(战力 {f1['power']:,}) VS {p2.user_name}(战力 {f2['power']:,})\n"
                     f"{summary}\n"
-                    f"🏆 【{win_p.user_name}】大获全胜！夺得战利品 {loot:,} 灵石并悟道增进修为！"
+                    f"{reward_line}"
                 ),
             )

@@ -208,6 +208,10 @@ class GameplayHandlers:
         _, msg = await self.p.farm_mgr.lock_herb(uid, args[0], lock=False)
         yield event.plain_result(msg)
 
+    async def handle_herb_list(self, event):
+        uid = str(event.get_sender_id())
+        yield event.plain_result(await self.p.farm_mgr.format_herb_inventory(uid))
+
     async def handle_eat_herb(self, event):
         uid = str(event.get_sender_id())
         args = get_command_args(event)

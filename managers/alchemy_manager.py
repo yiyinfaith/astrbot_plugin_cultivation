@@ -1,4 +1,4 @@
-"""炼丹系统：全面消耗随身灵田灵草，原子扣材产出丹药，彻底修复白嫖漏洞。"""
+"""炼丹系统：全面消耗随身灵田灵草，支持单炉多丹与破境丹自炼，确保炼丹正收益。"""
 
 from __future__ import annotations
 
@@ -29,14 +29,16 @@ class AlchemyManager:
         recipes = self.config_manager.alchemy_recipes
         if not recipes:
             return "当前暂无可用丹方。"
-        lines = ["🔥 【丹道配方一览】", "用法：修仙炼丹 <丹药名> [炼制次数]", ""]
+        lines = ["🔥 【丹道配方一览】", "用法：修仙炼丹 <丹药名或编号> [炼制次数]", ""]
         for r in recipes:
             req_lv = int(r.get("level_required", 0))
             req_name = self.config_manager.get_level_name(req_lv, player.cultivation_type)
             lock = "✅" if player.level_index >= req_lv else f"🔒需{req_name}"
             mats = " + ".join(f"{k}×{v}" for k, v in r.get("materials", {}).items())
+            out_cnt = int(r.get("output_count", 1))
+            out_tag = f"×{out_cnt}" if out_cnt > 1 else ""
             lines.append(
-                f"{r['id']}. {r['name']}（成功率 {r['success_rate']}%）{lock}\n"
+                f"{r['id']}. {r['name']}{out_tag}（成功率 {r['success_rate']}%）{lock}\n"
                 f"   配方：{mats}"
             )
         return "\n".join(lines)
@@ -79,30 +81,30 @@ class AlchemyManager:
                         f"储物戒中【{mat_name}】不足！需要 {total_need}，当前仅有 {have}（可通过随身灵田种植获取）。",
                     )
 
-            # 原子扣除全部材料与灵石
             player.gold -= gold_need
             for mat_name, per_cnt in mats.items():
                 if mat_name == "灵石":
                     continue
                 self.ring_manager.remove_item(player, mat_name, int(per_cnt) * times)
 
-            # 境界略微提高成丹率（封顶 96%）
             rate = min(96, int(recipe.get("success_rate", 75)) + max(0, player.level_index - req_lv))
-            success_cnt = sum(1 for _ in range(times) if random.randint(1, 100) <= rate)
-            fail_cnt = times - success_cnt
-            if success_cnt > 0:
-                self.pill_manager.add_pill(player, recipe["name"], success_cnt)
+            per_output = max(1, int(recipe.get("output_count", 1)))
+            success_batches = sum(1 for _ in range(times) if random.randint(1, 100) <= rate)
+            fail_batches = times - success_batches
+            total_pills = success_batches * per_output
+            if total_pills > 0:
+                self.pill_manager.add_pill(player, recipe["name"], total_pills)
 
             await self.db.update_player(player)
 
             if times == 1:
-                if success_cnt == 1:
-                    return True, f"🔥 丹火熄灭，丹香四溢！成功炼成【{recipe['name']}】x1（已存入丹药背包）。"
+                if success_batches == 1:
+                    return True, f"🔥 丹火熄灭，丹香四溢！成功炼成【{recipe['name']}】x{total_pills}（已存入丹药背包）。"
                 return True, f"💨 炉火失控，一炉【{recipe['name']}】化作焦灰，材料已损耗。"
             return (
                 True,
                 (
                     f"🔥 批量炼制【{recipe['name']}】{times} 炉完成（单炉成功率 {rate}%）：\n"
-                    f"成丹：{success_cnt} 颗（已存入丹药背包）｜炸炉：{fail_cnt} 次"
+                    f"成炉：{success_batches} 炉，共得【{recipe['name']}】x{total_pills}（已入丹药背包）｜炸炉：{fail_batches} 次"
                 ),
             )

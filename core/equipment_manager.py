@@ -1,8 +1,8 @@
-"""装备与功法管理器：解析兵器/防具/心法/功法并在单一事务内完成换装。"""
+"""装备与功法管理器：完整解析 weapons.json、items.json 的 equip_effects 及全品级功法。"""
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 from ..config_manager import ConfigManager
 from ..models import Item, Player
@@ -28,7 +28,7 @@ class EquipmentManager:
                 description=weapon.get("description", ""),
                 rank=weapon.get("rank", "凡品"),
                 required_level_index=int(weapon.get("required_level_index", 0)),
-                weapon_category=weapon.get("category", ""),
+                weapon_category=weapon.get("weapon_category", weapon.get("category", "")),
                 magic_damage=int(weapon.get("magic_damage", 0)),
                 physical_damage=int(weapon.get("physical_damage", 0)),
                 magic_defense=int(weapon.get("magic_defense", 0)),
@@ -43,7 +43,19 @@ class EquipmentManager:
         itype = raw.get("type", "")
         subtype = raw.get("subtype", "")
         if itype == "法器":
-            mapped = "armor" if any(k in item_name for k in ("甲", "袍", "衣", "盾", "佩", "戒")) or subtype == "armor" else "weapon"
+            effects = raw.get("equip_effects") if isinstance(raw.get("equip_effects"), dict) else {}
+            atk_eff = int(effects.get("attack", raw.get("atk", 0)))
+            def_eff = int(effects.get("defense", raw.get("def", 0)))
+            hp_eff = int(effects.get("max_hp", 0))
+
+            # 精准区分兵器/防具槽位：防具归 armor，武器或攻势饰品归 weapon，防守饰品归 armor
+            if subtype in ("防具", "armor") or any(k in item_name for k in ("甲", "袍", "衣", "铠", "盾")):
+                mapped = "armor"
+            elif subtype in ("武器", "weapon"):
+                mapped = "weapon"
+            else:
+                mapped = "weapon" if atk_eff >= def_eff else "armor"
+
             return Item(
                 item_id=str(raw.get("id", item_name)),
                 name=raw["name"],
@@ -51,24 +63,26 @@ class EquipmentManager:
                 description=raw.get("description", ""),
                 rank=raw.get("rank", "凡品"),
                 required_level_index=int(raw.get("required_level_index", 0)),
-                magic_damage=int(raw.get("magic_damage", raw.get("atk", 0) if mapped == "weapon" else 0)),
-                physical_damage=int(raw.get("physical_damage", raw.get("atk", 0) if mapped == "weapon" else 0)),
-                magic_defense=int(raw.get("magic_defense", raw.get("def", 0) or (40 if mapped == "armor" else 0))),
-                physical_defense=int(raw.get("physical_defense", raw.get("def", 0) or (40 if mapped == "armor" else 0))),
-                mental_power=int(raw.get("mental_power", 0)),
+                magic_damage=int(raw.get("magic_damage", atk_eff)),
+                physical_damage=int(raw.get("physical_damage", atk_eff)),
+                magic_defense=int(raw.get("magic_defense", def_eff)),
+                physical_defense=int(raw.get("physical_defense", def_eff)),
+                mental_power=int(raw.get("mental_power", hp_eff // 2)),
             )
 
         if itype == "功法":
             rank_bonus = {
-                "凡品": (0.10, 10, 50),
-                "灵品": (0.20, 25, 120),
-                "地品": (0.35, 55, 260),
-                "天品": (0.50, 110, 500),
-                "皇品": (0.70, 200, 900),
-                "帝品": (1.00, 360, 1600),
+                "凡品": (0.10, 12, 60),
+                "灵品": (0.20, 30, 150),
+                "珍品": (0.25, 45, 220),
+                "地品": (0.35, 70, 340),
+                "天品": (0.50, 130, 620),
+                "圣品": (0.65, 240, 1100),
+                "皇品": (0.75, 280, 1300),
+                "帝品": (1.00, 480, 2200),
             }
             exp_m, dmg_b, qi_b = rank_bonus.get(raw.get("rank", "凡品"), (0.12, 15, 60))
-            is_main = subtype == "main_technique" or "经" in item_name or "诀" in item_name
+            is_main = subtype == "main_technique" or any(k in item_name for k in ("经", "诀", "大法"))
             return Item(
                 item_id=str(raw.get("id", item_name)),
                 name=raw["name"],
@@ -109,7 +123,6 @@ class EquipmentManager:
             )
             return False, f"装备「{item_name}」需要达到【{req_name}】境界。"
 
-        # 先从储物戒取出，再放入对应槽位，旧装备退回储物戒（同一对象原地修改，零复制漏洞）
         ok, msg = self.ring_manager.remove_item(player, item_name, 1)
         if not ok:
             return False, msg

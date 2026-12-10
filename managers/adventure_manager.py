@@ -7,6 +7,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..config_manager import ConfigManager
+from ..core.cultivation_manager import CultivationManager
 from ..core.game_settings import GameSettings
 from ..core.pill_manager import PillManager
 from ..core.storage_ring_manager import StorageRingManager
@@ -23,12 +24,14 @@ class AdventureManager:
         settings: GameSettings,
         ring_manager: StorageRingManager,
         pill_manager: PillManager,
+        cultivation_manager: Optional[CultivationManager] = None,
     ):
         self.db = db
         self.config_manager = config_manager
         self.settings = settings
         self.ring_manager = ring_manager
         self.pill_manager = pill_manager
+        self.cultivation_manager = cultivation_manager
 
     @property
     def maps(self) -> List[Dict[str, Any]]:
@@ -232,13 +235,28 @@ class AdventureManager:
             roll = random.random()
 
             events_pool = self.config_manager.adventure_config.get("events", {})
+            # 历练修为与当前境界闭关基准平滑联动，确保后期历练依然具备竞争力
+            if self.cultivation_manager is not None:
+                ref_per_min = self.cultivation_manager.get_base_exp_per_minute(
+                    player.level_index, player.cultivation_type
+                )
+                exp_per_min = max(
+                    float(map_cfg["base_exp_per_min"]),
+                    ref_per_min * float(map_cfg.get("exp_ratio", 0.72)),
+                )
+            else:
+                exp_per_min = float(map_cfg["base_exp_per_min"]) * (1.0 + player.level_index * 0.08)
+
             base_exp = (
-                base_minutes * float(map_cfg["base_exp_per_min"]) * (1.0 + player.level_index * 0.08)
+                base_minutes
+                * exp_per_min
                 * float(dur_cfg["reward_mult"])
                 * self.settings.adventure_reward_multiplier
             )
             base_gold = (
-                base_minutes * float(map_cfg["base_gold_per_min"]) * (1.0 + player.level_index * 0.05)
+                base_minutes
+                * float(map_cfg["base_gold_per_min"])
+                * (1.0 + player.level_index * 0.08)
                 * float(dur_cfg["reward_mult"])
                 * self.settings.adventure_reward_multiplier
             )
