@@ -15,6 +15,15 @@ class FakeAt:
         self.qq = str(qq)
 
 
+class FakeImage:
+    def __init__(self, data: bytes):
+        self.data = data
+
+    @classmethod
+    def fromBytes(cls, data: bytes) -> "FakeImage":
+        return cls(data)
+
+
 class FakeEvent:
     def __init__(
         self,
@@ -52,6 +61,9 @@ class FakeEvent:
 
     def plain_result(self, text: str) -> str:
         return text
+
+    def chain_result(self, chain: List[Any]) -> List[Any]:
+        return chain
 
 
 class FakeContext:
@@ -115,6 +127,7 @@ def install_astrbot_stub(data_root: Path) -> None:
     web_mod.error_response = lambda msg, status_code=400: {"status": status_code, "error": msg}
 
     comp_mod.At = FakeAt
+    comp_mod.Image = FakeImage
 
     sys.modules["astrbot"] = astrbot
     sys.modules["astrbot.api"] = api

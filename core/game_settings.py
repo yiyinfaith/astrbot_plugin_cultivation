@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Set
+from typing import Any, Dict
 
 from astrbot.api import logger
 
@@ -41,9 +41,6 @@ def _parse_float(
 
 @dataclass
 class GameSettings:
-    # access
-    whitelist_groups: Set[str] = field(default_factory=set)
-
     # cultivation
     initial_gold: int = 500
     base_exp_per_minute: int = 100
@@ -89,20 +86,11 @@ class GameSettings:
     @classmethod
     def from_config(cls, raw: Dict[str, Any] | None) -> "GameSettings":
         cfg = raw if isinstance(raw, dict) else {}
-        access = cfg.get("access") if isinstance(cfg.get("access"), dict) else {}
         cult = cfg.get("cultivation") if isinstance(cfg.get("cultivation"), dict) else {}
         shop = cfg.get("shop") if isinstance(cfg.get("shop"), dict) else {}
         adv = cfg.get("adventure") if isinstance(cfg.get("adventure"), dict) else {}
         farm = cfg.get("farm") if isinstance(cfg.get("farm"), dict) else {}
         root = cfg.get("spirit_root") if isinstance(cfg.get("spirit_root"), dict) else {}
-
-        raw_wl = access.get("whitelist_groups", [])
-        whitelist: Set[str] = set()
-        if isinstance(raw_wl, list):
-            for item in raw_wl:
-                text = str(item).strip()
-                if text:
-                    whitelist.add(text)
 
         gold_min = _parse_int(cult.get("check_in_gold_min", 100), 100, 1, 1_000_000)
         gold_max = _parse_int(cult.get("check_in_gold_max", 500), 500, 1, 10_000_000)
@@ -133,7 +121,6 @@ class GameSettings:
             weights["single"] = 100
 
         return cls(
-            whitelist_groups=whitelist,
             initial_gold=_parse_int(cult.get("initial_gold", 500), 500, 0, 100_000_000),
             base_exp_per_minute=_parse_int(cult.get("base_exp_per_minute", 100), 100, 1, 1_000_000),
             check_in_gold_min=gold_min,
@@ -165,7 +152,6 @@ class GameSettings:
 
     def to_summary_dict(self) -> Dict[str, Any]:
         return {
-            "whitelist_groups": sorted(self.whitelist_groups),
             "initial_gold": self.initial_gold,
             "base_exp_per_minute": self.base_exp_per_minute,
             "check_in_gold_min": self.check_in_gold_min,

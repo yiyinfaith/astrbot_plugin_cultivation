@@ -6,6 +6,10 @@ import random
 import time
 from typing import TYPE_CHECKING
 
+from astrbot.api import logger
+from astrbot.api.message_components import Image as MessageImage
+
+from ..draw import get_help_image_bytes
 from ..models import UserStatus
 from ..utils.common import format_duration, get_command_args, today_str
 
@@ -18,6 +22,13 @@ class PlayerHandlers:
         self.p = plugin
 
     async def handle_help(self, event):
+        try:
+            png_bytes = get_help_image_bytes()
+            yield event.chain_result([MessageImage.fromBytes(png_bytes)])
+            return
+        except Exception as exc:
+            logger.warning(f"[修仙世界] 帮助图片渲染失败，降级为纯文本: {exc}")
+
         lines = [
             "🪷 【修仙世界 · 指令速查】",
             "（所有指令统一以「修仙」开头，管理员面板在 AstrBot 插件详情页「修仙管理」）",

@@ -101,21 +101,9 @@ class CultivationPlugin(Star):
         await self.db.close()
         logger.info(f"[{PLUGIN_NAME}] 已安全卸载并关闭数据库连接。")
 
-    def _is_group_allowed(self, event: AstrMessageEvent) -> bool:
-        if not self.settings.whitelist_groups:
-            return True
-        gid = ""
-        if hasattr(event, "get_group_id"):
-            gid = str(event.get_group_id() or "").strip()
-        if not gid:
-            return True
-        return gid in self.settings.whitelist_groups
-
     async def _guard(
         self, event: AstrMessageEvent, gen: AsyncIterator[Any]
     ) -> AsyncIterator[Any]:
-        if not self._is_group_allowed(event):
-            return
         if self.db.conn is None:
             await self.db.connect()
         try:
@@ -129,7 +117,7 @@ class CultivationPlugin(Star):
 
     # ==================== 基础与修炼指令 ====================
 
-    @filter.command("修仙帮助", alias={"修仙菜单"})
+    @filter.command("修仙帮助", alias={"修仙菜单", "修仙指令"})
     async def cmd_help(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.player_h.handle_help(event)):
             yield r

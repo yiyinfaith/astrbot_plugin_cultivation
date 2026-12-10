@@ -31,6 +31,7 @@ class CommandAndPanelStaticTests(unittest.TestCase):
         for name in cmd_names:
             self.assertTrue(name.startswith("修仙"), f"指令 {name} 必须以「修仙」开头")
 
+        self.assertIn('alias={"修仙菜单", "修仙指令"}', src)
         # 确认已删子系统未残留指令
         forbidden = ["宗门", "世界Boss", "Boss", "传承", "悬赏", "银行", "贷款", "灵眼", "洞天", "探索秘境"]
         for word in forbidden:
@@ -65,6 +66,7 @@ class CommandAndPanelStaticTests(unittest.TestCase):
 
     def test_conf_schema_matches_game_settings(self):
         schema = json.loads((PLUGIN_ROOT / "_conf_schema.json").read_text(encoding="utf-8"))
+        self.assertNotIn("access", schema, "访问控制板块应已移除")
         defaults = {
             sec: {k: v["default"] for k, v in obj["items"].items()}
             for sec, obj in schema.items()

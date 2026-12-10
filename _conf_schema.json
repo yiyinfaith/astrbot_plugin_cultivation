@@ -1,17 +1,4 @@
 {
-  "access": {
-    "description": "访问控制",
-    "type": "object",
-    "hint": "限制插件仅在指定群聊生效；留空则所有群聊和私聊均可用。",
-    "items": {
-      "whitelist_groups": {
-        "description": "群聊白名单",
-        "type": "list",
-        "hint": "填写允许游玩修仙的群号列表；留空表示不限制群聊。",
-        "default": []
-      }
-    }
-  },
   "cultivation": {
     "description": "修炼与突破",
     "type": "object",

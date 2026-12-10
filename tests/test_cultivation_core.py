@@ -252,3 +252,13 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("以武会友", rs[0])
         rd = await run_cmd(self.plugin.cmd_duel(FakeEvent("c1", "修仙决斗", at_ids=["c2"])))
         self.assertIn("生死擂台", rd[0])
+
+    async def test_help_command_returns_valid_png_image(self):
+        out = []
+        async for item in self.plugin.cmd_help(FakeEvent("h1", "修仙帮助")):
+            out.append(item)
+        self.assertEqual(len(out), 1)
+        self.assertIsInstance(out[0], list)
+        img_comp = out[0][0]
+        self.assertTrue(img_comp.data.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertGreater(len(img_comp.data), 20_000)
