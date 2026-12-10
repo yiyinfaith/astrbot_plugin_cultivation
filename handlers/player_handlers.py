@@ -17,6 +17,10 @@ if TYPE_CHECKING:
     from ..main import CultivationPlugin
 
 
+QI_DEVIATION_CHANCE = 0.08   # 出关走火入魔概率
+QI_DEVIATION_PENALTY = 0.20  # 走火入魔额外倒扣本次应得修为的比例
+
+
 class PlayerHandlers:
     def __init__(self, plugin: "CultivationPlugin"):
         self.p = plugin
@@ -34,7 +38,7 @@ class PlayerHandlers:
             "（所有指令统一以「修仙」开头，管理员面板在 AstrBot 插件详情页「修仙管理」）",
             "",
             "【基础与修炼】",
-            "• 修仙注册 [灵修|体修] — 踏入仙途开启修行",
+            "• 修仙注册 — 踏入仙途开启修行",
             "• 修仙状态 — 查看境界、属性、战力与状态",
             "• 修仙签到 — 每日签到领灵石与修为",
             "• 修仙闭关 / 修仙出关 — 挂机吐纳修炼",
@@ -66,7 +70,7 @@ class PlayerHandlers:
             "• 修仙赠予 @道友 <名> [数] — 直接送达对方背包",
             "",
             "【社交与排行】",
-            "• 修仙切磋 @道友 / 修仙决斗 @道友",
+            "• 修仙决斗 @道友 — 败者损失修为与灵石",
             "• 修仙施毒 @道友 <毒丹> — 对群友施放虚弱丹等毒丹",
             "• 修仙双修 @道友 / 修仙接受双修 / 修仙拒绝双修",
             "• 修仙排行 [境界|战力|灵石|偷菜]",
@@ -75,8 +79,7 @@ class PlayerHandlers:
 
     async def handle_register(self, event):
         uid = str(event.get_sender_id())
-        args = get_command_args(event)
-        ctype = "体修" if (args and args[0] == "体修") else "灵修"
+        ctype = "灵修"
         sender_name = getattr(event, "get_sender_name", lambda: "")() or f"修士{uid[-4:]}"
 
         async with self.p.db.transaction():
@@ -91,7 +94,7 @@ class PlayerHandlers:
                 speed = self.p.cultivation_mgr.get_root_speed(player.spiritual_root)
                 reply = (
                     f"✨ 恭喜【{player.user_name}】正式踏入仙途！\n"
-                    f"路线：{player.cultivation_type}｜灵根：{player.spiritual_root}（修炼倍率 {speed:.2f}x）\n"
+                    f"灵根：{player.spiritual_root}（修炼倍率 {speed:.2f}x）\n"
                     f"境界：{player.get_level(self.p.config_manager)}｜初始灵石：{player.gold:,}\n"
                     f"🎁 随身药园（须弥灵戒）已开启：自带 {self.p.farm_mgr.initial_plots} 块凡土与 青灵草种 x2！\n"
                     f"发送「修仙帮助」查看全部玩法，或直接「修仙种植 青灵草种」「修仙闭关」。"
@@ -102,7 +105,7 @@ class PlayerHandlers:
         uid = str(event.get_sender_id())
         player = await self.p.db.get_player(uid)
         if not player:
-            yield event.plain_result("你尚未入道，请先发送「修仙注册 [灵修|体修]」。")
+            yield event.plain_result("你尚未入道，请先发送「修仙注册」。")
             return
 
         cd = await self.p.db.get_user_cd(uid)
@@ -149,7 +152,7 @@ class PlayerHandlers:
 
         lines = [
             f"📜 【修士玉简 · {player.user_name}】",
-            f"境界：{level_text}（{player.cultivation_type}）",
+            f"境界：{level_text}",
             f"灵根：{player.spiritual_root}（{speed:.2f}x）",
             f"状态：{status_text}",
             f"修为：{exp_line}",
@@ -266,6 +269,20 @@ class PlayerHandlers:
                         technique_bonus=float(attrs.get("exp_multiplier", 0.0)),
                         pill_exp_multiplier=pill_exp_mult,
                     )
+                    # 走火入魔：8% 概率本次修为作废并倒扣 20%，定魂护盾可抵挡一次
+                    deviation_note = ""
+                    if gained > 0 and random.random() < QI_DEVIATION_CHANCE:
+                        if player.has_debuff_shield:
+                            player.has_debuff_shield = False
+                            deviation_note = "\n🛡️ 出关时心魔骤起，幸得定魂护盾镇住神魂，修为无损！（护盾已消耗）"
+                        else:
+                            penalty = min(player.experience, int(gained * QI_DEVIATION_PENALTY))
+                            player.experience -= penalty
+                            deviation_note = (
+                                f"\n😵 走火入魔！本次 {gained:,} 修为尽数溃散，并倒扣 {penalty:,} 修为"
+                                f"（当前 {player.experience:,}）。服用定魂丹可抵挡一次。"
+                            )
+                            gained = 0
                     player.experience += gained
                     player.state = "空闲"
                     player.cultivation_start_time = 0
@@ -276,9 +293,9 @@ class PlayerHandlers:
                         reply = f"你刚闭关 {format_duration(elapsed_sec)}（不足 1 分钟）便起身出关，未获修为。"
                     else:
                         reply = (
-                            f"🌅 【出关圆满】\n"
+                            f"{'🌑 【出关 · 走火入魔】' if deviation_note.startswith(chr(10) + '😵') else '🌅 【出关圆满】'}\n"
                             f"本次闭关 {format_duration(elapsed_sec)}（有效计息 {eff_min} 分钟）\n"
-                            f"获得修为 +{gained:,}｜当前修为：{player.experience:,}"
+                            f"获得修为 +{gained:,}｜当前修为：{player.experience:,}{deviation_note}"
                         )
         yield event.plain_result(reply)
 
@@ -289,11 +306,11 @@ class PlayerHandlers:
         if not confirm:
             yield event.plain_result(
                 "⚠️ 弃道重开将清空当前境界、修为、灵石、储物戒与药园数据，重新随机灵根！\n"
-                "若确定重开，请发送：「修仙重开 确认」或「修仙重开 确认 体修」"
+                "若确定重开，请发送：「修仙重开 确认」"
             )
             return
 
-        ctype = "体修" if (len(args) >= 2 and args[1] == "体修") else "灵修"
+        ctype = "灵修"
         now = int(time.time())
         key = f"rebirth_last_{uid}"
         cd_sec = self.p.settings.rebirth_cooldown_days * 86400
@@ -322,7 +339,7 @@ class PlayerHandlers:
         speed = self.p.cultivation_mgr.get_root_speed(new_player.spiritual_root)
         return (
             f"🔄 【弃道重开成功】\n"
-            f"【{new_player.user_name}】散尽旧功，重入【{new_player.cultivation_type}】大道！\n"
+            f"【{new_player.user_name}】散尽旧功，重入仙途！\n"
             f"新灵根：{new_player.spiritual_root}（{speed:.1f}x）｜初始灵石：{new_player.gold:,}"
         )
 

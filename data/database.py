@@ -360,7 +360,7 @@ class DataBase:
             kw = f"%{search.strip()}%"
             clauses.append("(user_id LIKE ? OR user_name LIKE ? OR spiritual_root LIKE ?)")
             params.extend([kw, kw, kw])
-        if cultivation_type in ("灵修", "体修"):
+        if cultivation_type == "灵修":
             clauses.append("cultivation_type = ?")
             params.append(cultivation_type)
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""

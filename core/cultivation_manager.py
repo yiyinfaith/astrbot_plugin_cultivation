@@ -53,23 +53,15 @@ class CultivationManager:
         user_name: str,
         cultivation_type: str = "灵修",
     ) -> Player:
-        ctype = "体修" if cultivation_type == "体修" else "灵修"
+        # 仅保留灵修一条路线
+        ctype = "灵修"
         root_name, _ = self.roll_spiritual_root()
-
-        if ctype == "灵修":
-            max_sq = random.randint(260, 420)
-            max_bq = random.randint(150, 240)
-            m_dmg = random.randint(22, 34)
-            p_dmg = random.randint(10, 18)
-            m_def = random.randint(12, 20)
-            p_def = random.randint(8, 14)
-        else:
-            max_sq = random.randint(140, 220)
-            max_bq = random.randint(320, 500)
-            m_dmg = random.randint(10, 18)
-            p_dmg = random.randint(24, 38)
-            m_def = random.randint(8, 14)
-            p_def = random.randint(14, 24)
+        max_sq = random.randint(260, 420)
+        max_bq = random.randint(150, 240)
+        m_dmg = random.randint(22, 34)
+        p_dmg = random.randint(10, 18)
+        m_def = random.randint(12, 20)
+        p_def = random.randint(8, 14)
 
         player = Player(
             user_id=str(user_id),

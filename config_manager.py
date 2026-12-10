@@ -15,7 +15,6 @@ class ConfigManager:
     def __init__(self, config_dir: str | Path):
         self.config_dir = Path(config_dir)
         self.level_config: List[Dict[str, Any]] = []
-        self.body_level_config: List[Dict[str, Any]] = []
         self.items_config: Dict[str, Dict[str, Any]] = {}
         self.weapons_config: List[Dict[str, Any]] = []
         self.pills_config: List[Dict[str, Any]] = []
@@ -59,7 +58,6 @@ class ConfigManager:
 
     def load_all(self) -> None:
         self.level_config = self._as_list(self._load_json("level_config.json", []))
-        self.body_level_config = self._as_list(self._load_json("body_level_config.json", []))
         self.items_config = self._load_json("items.json", {})
         self.weapons_config = self._as_list(self._load_json("weapons.json", []))
         self.pills_config = self._as_list(self._load_json("pills.json", []))
@@ -127,8 +125,6 @@ class ConfigManager:
                 }
 
     def get_level_data(self, cultivation_type: str = "灵修") -> List[Dict[str, Any]]:
-        if cultivation_type == "体修":
-            return self.body_level_config
         return self.level_config
 
     def get_level_name(self, level_index: int, cultivation_type: str = "灵修") -> str:

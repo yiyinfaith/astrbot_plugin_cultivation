@@ -34,12 +34,8 @@ def level_gains(level_cfg: Dict, cultivation_type: str) -> Dict[str, int]:
         "physical_defense": int(level_cfg.get("breakthrough_physical_defense_gain", 0)),
         "magic_defense": int(level_cfg.get("breakthrough_magic_defense_gain", 0)),
     }
-    if cultivation_type == "体修":
-        gains["max_blood_qi"] = max(10, bq_gain)
-        gains["max_spiritual_qi"] = max(5, sq_gain or bq_gain // 3)
-    else:
-        gains["max_spiritual_qi"] = max(10, sq_gain)
-        gains["max_blood_qi"] = max(5, bq_gain or sq_gain // 3)
+    gains["max_spiritual_qi"] = max(10, sq_gain)
+    gains["max_blood_qi"] = max(5, bq_gain or sq_gain // 3)
     return gains
 
 

@@ -382,11 +382,6 @@ class CultivationPlugin(Star):
 
     # ==================== PVP / 双修 / 排行榜指令 ====================
 
-    @filter.command("修仙切磋")
-    async def cmd_spar(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.gameplay_h.handle_spar(event)):
-            yield r
-
     @filter.command("修仙决斗")
     async def cmd_duel(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.gameplay_h.handle_duel(event)):

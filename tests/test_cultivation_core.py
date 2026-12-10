@@ -63,7 +63,8 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         p = await self.plugin.db.get_player("u1")
         p.cultivation_start_time = int(time.time()) - 600
         await self.plugin.db.update_player(p)
-        out = await run_cmd(self.plugin.cmd_end_cultivation(FakeEvent("u1", "修仙出关")))
+        with patch("random.random", return_value=0.99):
+            out = await run_cmd(self.plugin.cmd_end_cultivation(FakeEvent("u1", "修仙出关")))
         self.assertIn("出关圆满", out[0])
 
         # 破境丹防白嫖回归测试：没有丹药时使用指定破境丹必须被拒绝
@@ -169,6 +170,8 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
             ok_fin2, fin_msg2 = await mgr.finish_adventure("u3")
         self.assertTrue(ok_fin2)
         self.assertIn("收益减半", fin_msg2)
+        self.assertIn("负伤损耗", fin_msg2)
+        self.assertIn("疗伤破财", fin_msg2)
 
     async def test_spirit_farm_qq_farm_loop_water_steal_and_consume(self):
         await run_cmd(self.plugin.cmd_register(FakeEvent("f1", "修仙注册", "药农甲")))
@@ -476,7 +479,7 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_dual_cultivation_and_pvp_with_at_component(self):
         await run_cmd(self.plugin.cmd_register(FakeEvent("c1", "修仙注册", "剑修甲")))
-        await run_cmd(self.plugin.cmd_register(FakeEvent("c2", "修仙注册", "体修乙")))
+        await run_cmd(self.plugin.cmd_register(FakeEvent("c2", "修仙注册", "剑修乙")))
 
         # 使用 AstrBot At 组件发起双修与接受
         r1 = await run_cmd(self.plugin.cmd_dual_request(FakeEvent("c1", "修仙双修", at_ids=["c2"])))
@@ -484,9 +487,7 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         r2 = await run_cmd(self.plugin.cmd_dual_accept(FakeEvent("c2", "修仙接受双修")))
         self.assertIn("双修圆满", r2[0])
 
-        # 切磋与决斗
-        rs = await run_cmd(self.plugin.cmd_spar(FakeEvent("c1", "修仙切磋", at_ids=["c2"])))
-        self.assertIn("以武会友", rs[0])
+        # 决斗
         rd = await run_cmd(self.plugin.cmd_duel(FakeEvent("c1", "修仙决斗", at_ids=["c2"])))
         self.assertIn("生死擂台", rd[0])
 

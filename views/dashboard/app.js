@@ -42,7 +42,7 @@ const state = {
   meta: null,
   tab: 'overview',
   subview: null, // { type: 'inventory', userId }
-  playersQuery: { page: 1, page_size: 15, search: '', cultivation_type: '', sort_by: 'level' },
+  playersQuery: { page: 1, page_size: 15, search: '', sort_by: 'level' },
   shopTab: 'pill_pavilion',
   farmTab: 'players',
   catalogTab: 'pills',
@@ -310,7 +310,7 @@ function renderSidebar() {
   return `
     <aside class="sidebar">
       <div class="brand">
-        <img src="./logo.png?v=1.0.0.20261210" alt="修仙世界" />
+        <img src="./logo.png?v=1.0.0.20261210b" alt="修仙世界" />
         <div>
           <strong>修仙世界</strong>
           <span>管理控制台</span>
@@ -367,7 +367,7 @@ function renderOverview() {
           <div class="panel-head"><div><h3>境界榜 Top 5</h3></div><button class="btn text" data-nav="rankings">查看完整榜单</button></div>
           ${topLv.map(r => `
             <div class="row">
-              <div><h4>#${r.rank} ${esc(r.user_name)}</h4><p>${esc(r.level_name)} · ${esc(r.cultivation_type)}</p></div>
+              <div><h4>#${r.rank} ${esc(r.user_name)}</h4><p>${esc(r.level_name)}</p></div>
               <span class="badge good">修为 ${fmtNum(r.experience)}</span>
             </div>`).join('') || '<div class="empty">暂无修士入榜</div>'}
         </div>
@@ -399,11 +399,6 @@ function renderPlayers() {
     <div class="panel">
       <div class="toolbar">
         <input class="grow" id="p-search" placeholder="搜索道号 / 用户 ID / 灵根…" value="${esc(q.search)}" />
-        <select id="p-type">
-          <option value="">全部路线</option>
-          <option value="灵修"${q.cultivation_type === '灵修' ? ' selected' : ''}>灵修</option>
-          <option value="体修"${q.cultivation_type === '体修' ? ' selected' : ''}>体修</option>
-        </select>
         <select id="p-sort">
           <option value="level"${q.sort_by === 'level' ? ' selected' : ''}>按境界排序</option>
           <option value="gold"${q.sort_by === 'gold' ? ' selected' : ''}>按灵石排序</option>
@@ -425,7 +420,7 @@ function renderPlayers() {
             ${res.items.map(u => `
               <tr>
                 <td><strong>${esc(u.user_name)}</strong><span class="cell-sub code">${esc(u.user_id)}</span></td>
-                <td>${esc(u.cultivation_type)}<span class="cell-sub">${esc(u.spiritual_root)}</span></td>
+                <td>${esc(u.spiritual_root)}</td>
                 <td><span class="badge">${u.ascension ? esc(u.ascension + '转·') : ''}${esc(u.level_name)}</span></td>
                 <td><span class="badge ${u.state === '空闲' ? 'off' : 'good'}">${esc(u.state)}</span></td>
                 <td class="num">${fmtNum(u.experience)}</td>
@@ -872,14 +867,12 @@ function bindPageEvents() {
   if (pSearchBtn) {
     const runSearch = () => {
       state.playersQuery.search = document.getElementById('p-search').value.trim();
-      state.playersQuery.cultivation_type = document.getElementById('p-type').value;
       state.playersQuery.sort_by = document.getElementById('p-sort').value;
       state.playersQuery.page = 1;
       refresh();
     };
     pSearchBtn.addEventListener('click', runSearch);
     document.getElementById('p-search').addEventListener('keydown', e => { if (e.key === 'Enter') runSearch(); });
-    document.getElementById('p-type').addEventListener('change', runSearch);
     document.getElementById('p-sort').addEventListener('change', runSearch);
   }
 
@@ -1112,7 +1105,6 @@ function openCreatePlayerDialog() {
       <div class="form-grid">
         <div class="field"><label>用户 ID（QQ/平台 ID）</label><input name="user_id" required /></div>
         <div class="field"><label>道号</label><input name="user_name" required /></div>
-        <div class="field"><label>修炼路线</label><select name="cultivation_type"><option value="灵修">灵修</option><option value="体修">体修</option></select></div>
         <div class="field"><label>灵根</label><select name="spiritual_root">${roots.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('')}</select></div>
         <div class="field"><label>初始灵石</label><input type="number" name="gold" value="500" min="0" /></div>
         <div class="field"><label>初始修为</label><input type="number" name="experience" value="0" min="0" /></div>
@@ -1122,7 +1114,6 @@ function openCreatePlayerDialog() {
       const r = await post('players/create', {
         user_id: fd.get('user_id'),
         user_name: fd.get('user_name'),
-        cultivation_type: fd.get('cultivation_type'),
         spiritual_root: fd.get('spiritual_root'),
         gold: Number(fd.get('gold') || 0),
         experience: Number(fd.get('experience') || 0),
@@ -1136,7 +1127,7 @@ function openCreatePlayerDialog() {
 async function openEditPlayerDialog(userId) {
   const d = await get('players/detail', { user_id: userId });
   const p = d.player;
-  const levels = p.cultivation_type === '体修' ? (state.meta?.levels_body || []) : (state.meta?.levels_spirit || []);
+  const levels = state.meta?.levels_spirit || [];
   const baseRoots = state.meta?.spirit_roots || [p.spiritual_root];
   const roots = baseRoots.includes(p.spiritual_root) ? baseRoots : [p.spiritual_root, ...baseRoots];
   openDialog({

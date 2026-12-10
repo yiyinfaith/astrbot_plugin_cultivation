@@ -1,4 +1,4 @@
-"""PVP 切磋与决斗管理器：统一使用面板总属性与战力，无传承/Boss残留。"""
+"""PVP 决斗管理器：统一使用面板总属性与战力。"""
 
 from __future__ import annotations
 
@@ -18,13 +18,13 @@ if TYPE_CHECKING:
 
 
 class CombatManager:
-    SPAR_COOLDOWN = 60
     DUEL_COOLDOWN = 300
     DAILY_DUEL_REWARD_LIMIT = 5
     DAILY_DEFEND_LOSS_LIMIT = 3     # 被挑战方每日最多被击败 3 次，之后免战
     MAX_LEVEL_GAP = 5               # 挑战方境界高出对方超过 5 个小境界时禁止决斗
     DUEL_EXP_MINUTES = 15
     DUEL_LOOT_MINUTES = 20
+    DUEL_LOSS_EXP_MINUTES = 30      # 败者损失 30 分钟修为，胜者领奖时额外获得其中一半
 
     def __init__(
         self,
@@ -54,14 +54,9 @@ class CombatManager:
         eq = self.equipment_manager.get_equipped_items(player)
         mults = self.pill_manager.get_active_multipliers(player)
         attrs = player.get_total_attributes(eq, mults)
-        if player.cultivation_type == "灵修":
-            max_hp = max(120, attrs["max_spiritual_qi"] * 2 + attrs["max_blood_qi"])
-            atk = max(20, attrs["magic_damage"] * 2 + attrs["physical_damage"] // 2)
-            defense = max(10, attrs["magic_defense"] + attrs["physical_defense"] // 2)
-        else:
-            max_hp = max(150, attrs["max_blood_qi"] * 2 + attrs["max_spiritual_qi"])
-            atk = max(20, attrs["physical_damage"] * 2 + attrs["magic_damage"] // 2)
-            defense = max(10, attrs["physical_defense"] + attrs["magic_defense"] // 2)
+        max_hp = max(120, attrs["max_spiritual_qi"] * 2 + attrs["max_blood_qi"])
+        atk = max(20, attrs["magic_damage"] * 2 + attrs["physical_damage"] // 2)
+        defense = max(10, attrs["magic_defense"] + attrs["physical_defense"] // 2)
         crit = min(0.45, 0.10 + attrs["mental_power"] / 2500.0)
         hp = max_hp
         return {
@@ -103,39 +98,6 @@ class CombatManager:
         dmg = int(base * variance * (1.6 if is_crit else 1.0))
         return max(8, dmg), is_crit
 
-    async def spar(self, user_id: str, target_id: str) -> Tuple[bool, str]:
-        if str(user_id) == str(target_id):
-            return False, "左右互搏可不算切磋，请 @ 一位其他道友。"
-        async with self.db.transaction():
-            p1 = await self.db.get_player(user_id)
-            p2 = await self.db.get_player(target_id)
-            if not p1:
-                return False, "请先发送「修仙注册」踏入仙途。"
-            if not p2:
-                return False, "对方尚未入道，无法切磋。"
-
-            now = int(time.time())
-            _, last_spar = await self.db.get_combat_cooldown(user_id)
-            if now - last_spar < self.SPAR_COOLDOWN:
-                return False, f"切磋冷却中，还需等待 {format_duration(self.SPAR_COOLDOWN - (now - last_spar))}。"
-
-            f1 = self._build_fighter(p1)
-            f2 = self._build_fighter(p2)
-            winner, logs = self._simulate(f1, f2)
-            await self.db.set_combat_cooldown(user_id, spar_time=now)
-
-            win_name = p1.user_name if winner == 1 else p2.user_name
-            summary = "\n".join(logs[-6:])
-            return (
-                True,
-                (
-                    f"⚔️ 【以武会友 · 切磋】\n"
-                    f"{p1.user_name}(战力 {f1['power']:,}) VS {p2.user_name}(战力 {f2['power']:,})\n"
-                    f"{summary}\n"
-                    f"🏆 【{win_name}】更胜一筹！（切磋点到为止，双方无损耗）"
-                ),
-            )
-
     async def duel(self, user_id: str, target_id: str) -> Tuple[bool, str]:
         if str(user_id) == str(target_id):
             return False, "无法与自己决斗，请 @ 其他道友。"
@@ -153,7 +115,7 @@ class CombatManager:
                 return False, f"决斗冷却中，还需等待 {format_duration(self.DUEL_COOLDOWN - (now - last_duel))}。"
 
             if p1.level_index - p2.level_index > self.MAX_LEVEL_GAP:
-                return False, f"以大欺小非君子所为！你的境界高出对方 {p1.level_index - p2.level_index} 个小境界（上限 {self.MAX_LEVEL_GAP}），请改用「修仙切磋」。"
+                return False, f"以大欺小非君子所为！你的境界高出对方 {p1.level_index - p2.level_index} 个小境界（上限 {self.MAX_LEVEL_GAP}），另寻旗鼓相当的对手吧。"
             day = today_str()
             defend_loss = await self.db.get_daily_counter(p2.user_id, "duel_defend_loss", day)
             if defend_loss >= self.DAILY_DEFEND_LOSS_LIMIT:
@@ -166,13 +128,18 @@ class CombatManager:
             if winner == 1:
                 await self.db.increment_daily_counter(p2.user_id, "duel_defend_loss", day, 1)
 
+            # 败者道心受挫：损失 30 分钟修为（不低于 0），每场都生效
+            exp_loss = min(lose_p.experience, self._exp_minutes(lose_p, self.DUEL_LOSS_EXP_MINUTES))
+            lose_p.experience -= exp_loss
+            loss_line = f"💔 【{lose_p.user_name}】道心受挫，修为 -{exp_loss:,}"
+
             # 决斗战利品：按胜者统计每日最多领奖 5 次，杜绝多小号挑衅送死刷大号
             used = await self.db.get_daily_counter(win_p.user_id, "duel_reward", day)
             if used < self.DAILY_DUEL_REWARD_LIMIT:
                 loot = max(0, min(int(lose_p.gold * 0.05), self._gold_minutes(lose_p, self.DUEL_LOOT_MINUTES)))
                 lose_p.gold = max(0, lose_p.gold - loot)
                 win_p.gold += loot
-                exp_bonus = self._exp_minutes(win_p, self.DUEL_EXP_MINUTES)
+                exp_bonus = self._exp_minutes(win_p, self.DUEL_EXP_MINUTES) + exp_loss // 2
                 win_p.experience += exp_bonus
                 await self.db.increment_daily_counter(win_p.user_id, "duel_reward", day, 1)
                 reward_line = f"🏆 【{win_p.user_name}】大获全胜！夺得战利品 {loot:,} 灵石、修为 +{exp_bonus:,}（胜者今日决斗领奖 {used + 1}/{self.DAILY_DUEL_REWARD_LIMIT}）"
@@ -191,6 +158,6 @@ class CombatManager:
                     f"🔥 【生死擂台 · 决斗】\n"
                     f"{p1.user_name}(战力 {f1['power']:,}) VS {p2.user_name}(战力 {f2['power']:,})\n"
                     f"{summary}\n"
-                    f"{reward_line}"
+                    f"{reward_line}\n{loss_line}"
                 ),
             )

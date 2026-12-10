@@ -15,6 +15,9 @@ from ..data.database import DataBase
 from ..models import Player, UserStatus
 from ..utils.common import format_duration
 
+DANGER_EXP_LOSS_RATIO = 0.4  # 遇险额外损失「本次行程时长 × 40%」的闭关修为
+DANGER_GOLD_LOSS_RATIO = 0.4  # 遇险额外损失「本次行程时长 × 40%」的灵石收益
+
 
 class AdventureManager:
     def __init__(
@@ -272,6 +275,8 @@ class AdventureManager:
             )
 
             drops_text: List[str] = []
+            exp_penalty = 0
+            gold_penalty = 0
             outcome_tag = ""
             event_title = ""
             event_desc = ""
@@ -307,7 +312,15 @@ class AdventureManager:
                 mult = float(ev.get("mult", 0.5))
                 exp_gain = max(5, int(base_exp * mult))
                 gold_gain = max(5, int(base_gold * mult))
-                outcome_tag = "⚠️ 【途中遇险 · 收益减半】"
+                outcome_tag = "⚠️ 【途中遇险 · 收益减半、负伤破财】"
+                # 遇险负伤：额外损失本次行程时长 40% 的修为与灵石（按当前境界折算，期望仍为正）
+                if self.cultivation_manager is not None:
+                    exp_penalty = self.cultivation_manager.exp_for_minutes(
+                        player.level_index, base_minutes * DANGER_EXP_LOSS_RATIO, player.cultivation_type
+                    )
+                    gold_penalty = self.cultivation_manager.gold_for_minutes(
+                        player.level_index, base_minutes * DANGER_GOLD_LOSS_RATIO
+                    )
                 event_title = ev["title"]
                 event_desc = ev["desc"]
                 if random.random() < 0.25:
@@ -324,7 +337,11 @@ class AdventureManager:
                     self._grant_normal_drop(player, map_cfg, drops_text)
 
             player.experience += exp_gain
+            exp_penalty = min(player.experience, exp_penalty)
+            player.experience -= exp_penalty
             player.gold += gold_gain
+            gold_penalty = min(player.gold, gold_penalty)
+            player.gold -= gold_penalty
             player.state = "空闲"
 
             await self.db.clear_user_cd(user_id)
@@ -337,8 +354,12 @@ class AdventureManager:
             lines = [
                 f"{outcome_tag} {map_cfg['name']} · {dur_cfg['name']}",
                 f"事件：【{event_title}】{event_desc}",
-                f"修为 +{exp_gain:,}（当前 {player.experience:,}）",
-                f"灵石 +{gold_gain:,}（当前 {player.gold:,}）",
+                f"修为 +{exp_gain:,}（当前 {player.experience:,}）"
+                if not exp_penalty
+                else f"修为 +{exp_gain:,}，负伤损耗 -{exp_penalty:,}（净 {exp_gain - exp_penalty:+,}，当前 {player.experience:,}）",
+                f"灵石 +{gold_gain:,}（当前 {player.gold:,}）"
+                if not gold_penalty
+                else f"灵石 +{gold_gain:,}，疗伤破财 -{gold_penalty:,}（净 {gold_gain - gold_penalty:+,}，当前 {player.gold:,}）",
             ]
             if drops_text:
                 lines.append("战利品：" + "、".join(drops_text))

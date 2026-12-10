@@ -250,16 +250,6 @@ class GameplayHandlers:
 
     # ==================== PVP / 双修 / 排行 ====================
 
-    async def handle_spar(self, event):
-        uid = str(event.get_sender_id())
-        args = get_command_args(event)
-        target_id = extract_target_user_id(event, args)
-        if not target_id:
-            yield event.plain_result("用法：修仙切磋 @道友")
-            return
-        _, msg = await self.p.combat_mgr.spar(uid, target_id)
-        yield event.plain_result(msg)
-
     async def handle_duel(self, event):
         uid = str(event.get_sender_id())
         args = get_command_args(event)

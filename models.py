@@ -80,7 +80,7 @@ class Player:
     user_id: str
     user_name: str = ""
     level_index: int = 0
-    cultivation_type: str = "灵修"  # 灵修 / 体修
+    cultivation_type: str = "灵修"  # 仅灵修一条路线
     spiritual_root: str = "木灵根"
 
     lifespan: int = 100
@@ -269,14 +269,9 @@ class Player:
     ) -> int:
         """统一面板战力公式，PVP 战力与排行榜完全一致。"""
         attrs = self.get_total_attributes(equipped_items, pill_multipliers)
-        if self.cultivation_type == "灵修":
-            main_atk = attrs["magic_damage"]
-            sub_atk = attrs["physical_damage"]
-            vitality = attrs["max_spiritual_qi"]
-        else:
-            main_atk = attrs["physical_damage"]
-            sub_atk = attrs["magic_damage"]
-            vitality = attrs["max_blood_qi"]
+        main_atk = attrs["magic_damage"]
+        sub_atk = attrs["physical_damage"]
+        vitality = attrs["max_spiritual_qi"]
         defense = attrs["magic_defense"] + attrs["physical_defense"]
         return int(
             main_atk * 4

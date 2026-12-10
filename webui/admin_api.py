@@ -178,15 +178,10 @@ class CultivationAdminAPI:
         return {
             "plugin_id": self.p.plugin_id,
             "version": self.p.version,
-            "cultivation_types": ["灵修", "体修"],
             "spirit_roots": list(ROOT_SPEED_MAP.keys()),
             "levels_spirit": [
                 {"index": i, "name": lv["level_name"], "exp_needed": lv.get("exp_needed", 0)}
                 for i, lv in enumerate(cm.level_config)
-            ],
-            "levels_body": [
-                {"index": i, "name": lv["level_name"], "exp_needed": lv.get("exp_needed", 0)}
-                for i, lv in enumerate(cm.body_level_config)
             ],
             "pavilions": PAVILIONS,
             "soil_levels": cm.farm_config.get("soil_levels", []),
@@ -249,7 +244,7 @@ class CultivationAdminAPI:
         page = _int(query.get("page"), "页码", default=1, minimum=1)
         page_size = _int(query.get("page_size"), "每页条数", default=15, minimum=1, maximum=100)
         search = _text(query.get("search"))
-        ctype = _text(query.get("cultivation_type"))
+        ctype = ""
         sort_by = _text(query.get("sort_by")) or "level"
 
         players, total = await self.p.db.list_players_paginated(
@@ -303,9 +298,7 @@ class CultivationAdminAPI:
         name = _text(body.get("user_name"), "道号", required=True, max_len=32)
         if await self.p.db.get_player_by_name(name):
             raise ApiError(f"道号「{name}」已被占用")
-        ctype = _text(body.get("cultivation_type")) or "灵修"
-        if ctype not in ("灵修", "体修"):
-            raise ApiError("修炼路线仅支持 灵修 或 体修")
+        ctype = "灵修"
 
         pl = self.p.cultivation_mgr.create_new_player(uid, name, ctype)
         if not _blank(body.get("gold")):
@@ -333,8 +326,6 @@ class CultivationAdminAPI:
             if dup and dup.user_id != uid:
                 raise ApiError(f"道号「{new_name}」已被其他修士占用")
             pl.user_name = new_name
-        if "cultivation_type" in body and body["cultivation_type"] in ("灵修", "体修"):
-            pl.cultivation_type = body["cultivation_type"]
         if "spiritual_root" in body and not _blank(body["spiritual_root"]):
             pl.spiritual_root = _text(body["spiritual_root"], "灵根", max_len=32)
         if "level_index" in body:

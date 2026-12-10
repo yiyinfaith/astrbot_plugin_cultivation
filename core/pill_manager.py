@@ -374,7 +374,7 @@ class PillManager:
 
         if subtype in ("protection", "debuff_shield") or pill.get("blocks_next_debuff"):
             player.has_debuff_shield = True
-            return True, f"服下【{pill_name}】，神魂稳固，可抵挡下一次他人施放的毒丹！"
+            return True, f"服下【{pill_name}】，神魂稳固，可抵挡下一次他人施放的毒丹或闭关走火入魔！"
 
         if subtype in ("permanent_attribute", "permanent_buff"):
             factor = self.dose_factor(taken) if max_doses is not None else 1.0
@@ -478,13 +478,12 @@ class PillManager:
         max_doses = int(pill.get("max_doses") or DEFAULT_MAX_DOSES)
         book = self._dose_book(gains, "_doses")
         taken = int(book.get(pill_name, 0))
-        main_max = "max_blood_qi" if player.cultivation_type == "体修" else "max_spiritual_qi"
         perm_deltas: List[Tuple[str, str, int]] = []
         atk = int(eff.get("add_attack", 0) or 0)
         dfn = int(eff.get("add_defense", 0) or 0)
         perm_deltas += [("physical_damage", "物伤", atk), ("magic_damage", "法伤", atk)]
         perm_deltas += [("physical_defense", "物防", dfn), ("magic_defense", "法防", dfn)]
-        perm_deltas.append((main_max, ("气血上限" if player.cultivation_type == "体修" else "灵气上限"), int(eff.get("add_max_hp", 0) or 0)))
+        perm_deltas.append(("max_spiritual_qi", "灵气上限", int(eff.get("add_max_hp", 0) or 0)))
         perm_deltas.append(("max_spiritual_qi", "灵气上限", int(eff.get("add_spiritual_power", 0) or 0)))
         perm_deltas.append(("mental_power", "神识", int(eff.get("add_mental_power", 0) or 0)))
         has_perm = any(v for _, _, v in perm_deltas)
@@ -558,7 +557,7 @@ class PillManager:
             if eff.get("add_defense"):
                 perm.append(f"双防 {int(eff['add_defense']):+,}")
             if eff.get("add_max_hp"):
-                perm.append(f"主修上限 {int(eff['add_max_hp']):+,}")
+                perm.append(f"灵气上限 {int(eff['add_max_hp']):+,}")
             if eff.get("add_spiritual_power"):
                 perm.append(f"灵气上限 {int(eff['add_spiritual_power']):+,}")
             if eff.get("add_mental_power"):
@@ -587,7 +586,7 @@ class PillManager:
         if subtype == "resurrection":
             return "护魂：抵挡一次破境失败的跌境；不可叠加"
         if subtype in ("protection", "debuff_shield"):
-            return "定魂护盾：抵挡下一次他人施放的毒丹；不可叠加"
+            return "定魂护盾：抵挡下一次他人施放的毒丹或闭关走火入魔；不可叠加"
         if subtype in ("permanent_attribute", "permanent_buff"):
             for k, _, label in PERMANENT_KEYS:
                 v = int(pill.get(k) or 0)

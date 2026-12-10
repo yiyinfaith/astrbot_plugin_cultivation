@@ -1443,7 +1443,7 @@
     {
         "id": "util_119",
         "name": "定魂丹",
-        "description": "定魂护盾：抵挡下一次他人施放的毒丹；不可叠加。",
+        "description": "定魂护盾：抵挡下一次他人施放的毒丹或闭关走火入魔；不可叠加。",
         "rank": "灵品",
         "subtype": "protection",
         "required_level_index": 3,

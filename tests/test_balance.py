@@ -244,5 +244,50 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreaterEqual(q.experience - p.experience, cm.exp_for_minutes(20, 60) - 1)
 
 
+    async def test_qi_deviation_on_exit_and_shield_blocks(self):
+        p = await self._new("qd1")
+        await run_cmd(self.plugin.cmd_start_cultivation(FakeEvent("qd1", "修仙闭关")))
+        p = await self.plugin.db.get_player("qd1")
+        p.experience = 100000
+        p.cultivation_start_time = int(time.time()) - 3600
+        await self.plugin.db.update_player(p)
+        with patch("random.random", return_value=0.0):
+            out = await run_cmd(self.plugin.cmd_end_cultivation(FakeEvent("qd1", "修仙出关")))
+        self.assertIn("走火入魔", out[0])
+        self.assertLess((await self.plugin.db.get_player("qd1")).experience, 100000)
+        # 定魂护盾抵挡一次
+        await run_cmd(self.plugin.cmd_start_cultivation(FakeEvent("qd1", "修仙闭关")))
+        q = await self.plugin.db.get_player("qd1")
+        q.has_debuff_shield = True
+        q.cultivation_start_time = int(time.time()) - 3600
+        before = q.experience
+        await self.plugin.db.update_player(q)
+        with patch("random.random", return_value=0.0):
+            out2 = await run_cmd(self.plugin.cmd_end_cultivation(FakeEvent("qd1", "修仙出关")))
+        self.assertIn("定魂护盾", out2[0])
+        r = await self.plugin.db.get_player("qd1")
+        self.assertFalse(r.has_debuff_shield)
+        self.assertGreater(r.experience, before)
+
+    async def test_duel_loser_loses_exp_and_winner_gains_half(self):
+        a = await self._new("dl1", "强者")
+        b = await self._new("dl2", "弱者")
+        a.magic_damage = 99999
+        b.experience = 50000
+        await self.plugin.db.update_player(a)
+        await self.plugin.db.update_player(b)
+        r = await run_cmd(self.plugin.cmd_duel(FakeEvent("dl1", "修仙决斗", at_ids=["dl2"])))
+        self.assertIn("道心受挫", r[0])
+        loss = self.plugin.cultivation_mgr.exp_for_minutes(0, 30)
+        self.assertEqual((await self.plugin.db.get_player("dl2")).experience, 50000 - loss)
+        gain = self.plugin.cultivation_mgr.exp_for_minutes(0, 15) + loss // 2
+        self.assertEqual((await self.plugin.db.get_player("dl1")).experience, a.experience + gain)
+
+    async def test_single_route_and_no_spar(self):
+        p = await self._new("one1", ctype="体修")
+        self.assertEqual(p.cultivation_type, "灵修")
+        self.assertFalse(hasattr(self.plugin, "cmd_spar"))
+
+
 if __name__ == "__main__":
     unittest.main()
