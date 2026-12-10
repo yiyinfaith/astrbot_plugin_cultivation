@@ -298,14 +298,14 @@ function renderSidebar() {
   return `
     <aside class="sidebar">
       <div class="brand">
-        <img src="./logo.png?v=1.0.1" alt="修仙世界" />
+        <img src="./logo.png?v=1.1.0" alt="修仙世界" />
         <div>
           <strong>修仙世界</strong>
           <span>管理控制台</span>
         </div>
       </div>
       <nav class="nav">${navHtml}</nav>
-      <div class="sidebar-foot">v${esc(state.meta?.version || '1.0.1')}</div>
+      <div class="sidebar-foot">v${esc(state.meta?.version || '1.1.0')}</div>
     </aside>`;
 }
 
@@ -775,7 +775,7 @@ function renderBroadcast() {
             <button class="btn tonal" data-action="refresh-all-shops">立即刷新</button>
           </div>
           <div class="row">
-            <div><h4>清理过期请求</h4><p>清除已超过有效期的道友赠予与双修邀请记录</p></div>
+            <div><h4>清理过期请求</h4><p>清除已超过有效期的双修邀请记录</p></div>
             <button class="btn tonal" data-action="cleanup-requests">执行清理</button>
           </div>
         </div>
@@ -1039,7 +1039,7 @@ async function handleAction(action, ds) {
         <tr>
           <td>${p.plot_index} 号地</td>
           <td><strong>${esc(p.herb_name)}</strong></td>
-          <td>${p.is_mature ? '<span class="badge good">已成熟</span>' : `剩 ${fmtDur(p.remaining_seconds)}`}</td>
+          <td>${p.is_withered ? '<span class="badge off">已枯萎</span>' : (p.is_mature ? '<span class="badge good">已成熟</span>' : `剩 ${fmtDur(p.remaining_seconds)}`)}${p.pests ? ` <span class="badge bad">虫×${p.pests}</span>` : ''}</td>
           <td class="num">${p.base_yield}</td>
           <td class="num">${p.stolen_count}</td>
           <td class="num">${p.water_count}</td>

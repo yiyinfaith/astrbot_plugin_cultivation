@@ -15,6 +15,14 @@ class FakeAt:
         self.qq = str(qq)
 
 
+class FakePlain:
+    def __init__(self, text: str):
+        self.text = str(text)
+
+    def __str__(self) -> str:
+        return self.text
+
+
 class FakeImage:
     def __init__(self, data: bytes):
         self.data = data
@@ -128,6 +136,7 @@ def install_astrbot_stub(data_root: Path) -> None:
 
     comp_mod.At = FakeAt
     comp_mod.Image = FakeImage
+    comp_mod.Plain = FakePlain
 
     sys.modules["astrbot"] = astrbot
     sys.modules["astrbot.api"] = api

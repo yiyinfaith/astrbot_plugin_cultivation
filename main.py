@@ -28,7 +28,7 @@ from .managers.spirit_farm_manager import SpiritFarmManager
 from .webui import CultivationAdminAPI
 
 PLUGIN_NAME = "astrbot_plugin_cultivation"
-PLUGIN_VERSION = "1.0.1"
+PLUGIN_VERSION = "1.1.0"
 
 
 class CultivationPlugin(Star):
@@ -261,16 +261,6 @@ class CultivationPlugin(Star):
         async for r in self._guard(event, self.inventory_h.handle_gift(event)):
             yield r
 
-    @filter.command("修仙接收")
-    async def cmd_accept_gift(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.inventory_h.handle_accept_gift(event)):
-            yield r
-
-    @filter.command("修仙拒绝")
-    async def cmd_reject_gift(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.inventory_h.handle_reject_gift(event)):
-            yield r
-
     # ==================== 统一历练系统指令 ====================
 
     @filter.command("修仙历练")
@@ -320,6 +310,16 @@ class CultivationPlugin(Star):
         async for r in self._guard(event, self.gameplay_h.handle_harvest(event)):
             yield r
 
+    @filter.command("修仙除虫")
+    async def cmd_clear_pests(self, event: AstrMessageEvent):
+        async for r in self._guard(event, self.gameplay_h.handle_clear_pests(event)):
+            yield r
+
+    @filter.command("修仙铲除")
+    async def cmd_shovel(self, event: AstrMessageEvent):
+        async for r in self._guard(event, self.gameplay_h.handle_shovel(event)):
+            yield r
+
     @filter.command("修仙开垦灵田")
     async def cmd_unlock_plot(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.gameplay_h.handle_unlock_plot(event)):
@@ -348,6 +348,16 @@ class CultivationPlugin(Star):
     @filter.command("修仙出售灵草")
     async def cmd_sell_herb(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.gameplay_h.handle_sell_herb(event)):
+            yield r
+
+    @filter.command("修仙锁草")
+    async def cmd_lock_herb(self, event: AstrMessageEvent):
+        async for r in self._guard(event, self.gameplay_h.handle_lock_herb(event)):
+            yield r
+
+    @filter.command("修仙解草")
+    async def cmd_unlock_herb(self, event: AstrMessageEvent):
+        async for r in self._guard(event, self.gameplay_h.handle_unlock_herb(event)):
             yield r
 
     # ==================== PVP / 双修 / 排行榜指令 ====================

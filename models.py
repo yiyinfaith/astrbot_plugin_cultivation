@@ -275,6 +275,7 @@ class SpiritFarmProfile:
     steal_success_count: int = 0
     steal_fail_count: int = 0
     water_help_count: int = 0
+    locked_herbs: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -291,3 +292,5 @@ class SpiritFarmPlot:
     stolen_by: List[str] = field(default_factory=list)
     watered_by: List[str] = field(default_factory=list)
     water_count: int = 0
+    is_withered: bool = False
+    pests_cleared_at: int = 0

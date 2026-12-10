@@ -32,6 +32,11 @@ class CommandAndPanelStaticTests(unittest.TestCase):
             self.assertTrue(name.startswith("修仙"), f"指令 {name} 必须以「修仙」开头")
 
         self.assertIn('alias={"修仙菜单", "修仙指令"}', src)
+        # 确认赠礼接收/拒绝指令已删除，新增灵田指令存在
+        self.assertNotIn("修仙接收", cmd_names)
+        self.assertNotIn("修仙拒绝", cmd_names)
+        for must_have in ("修仙除虫", "修仙铲除", "修仙锁草", "修仙解草", "修仙接受双修", "修仙拒绝双修"):
+            self.assertIn(must_have, cmd_names)
         # 确认已删子系统未残留指令
         forbidden = ["宗门", "世界Boss", "Boss", "传承", "悬赏", "银行", "贷款", "灵眼", "洞天", "探索秘境"]
         for word in forbidden:

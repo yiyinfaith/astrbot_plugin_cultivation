@@ -249,7 +249,7 @@ class InventoryHandlers:
             f"💍 【{player.user_name}的{player.storage_ring}】({len(items)}/{cap} 格｜第 {page}/{total_pages} 页)",
             *chunk,
             "",
-            "提示：丹药请发「修仙丹药」查看；换戒「修仙换戒 <戒名>」；赠予「修仙赠予 @道友 <名> [数]」",
+            "提示：丹药请发「修仙丹药」查看；换戒「修仙换戒 <戒名>」；赠予「修仙赠予 @道友 <名> [数]」（直接到账）",
         ]
         yield event.plain_result("\n".join(lines))
 
@@ -314,10 +314,9 @@ class InventoryHandlers:
         uid = str(event.get_sender_id())
         args = get_command_args(event)
         target_id = extract_target_user_id(event, args)
-        # 过滤掉作为 target_id 的数字 token，提取物品名和数量
         clean_args = [a for a in args if a.lstrip("@") != target_id]
         if not target_id or not clean_args:
-            yield event.plain_result("用法：修仙赠予 @道友 <物品名> [数量]")
+            yield event.plain_result("用法：修仙赠予 @道友 <物品名> [数量]（赠礼直接到账）")
             return
         if target_id == uid:
             yield event.plain_result("不能给自己赠予物品。")
@@ -337,94 +336,22 @@ class InventoryHandlers:
 
             if self.p.config_manager.is_pill(item_name):
                 ok, err = self.p.pill_mgr.remove_pill(sender, item_name, count)
-            else:
-                ok, err = self.p.ring_mgr.remove_item(sender, item_name, count)
-            if not ok:
-                yield event.plain_result(err)
-                return
-
-            gid = await self.p.db.create_pending_gift(
-                receiver_id=target_id,
-                sender_id=uid,
-                sender_name=sender.user_name,
-                item_name=item_name,
-                count=count,
-            )
-            await self.p.db.update_player(sender)
-
-        yield event.plain_result(
-            f"🎁 已向【{receiver.user_name}】寄出【{item_name}】x{count}（编号 #{gid}，24小时内有效）。\n"
-            f"请对方发送「修仙接收 {gid}」或「修仙拒绝 {gid}」。"
-        )
-
-    async def handle_accept_gift(self, event):
-        uid = str(event.get_sender_id())
-        args = get_command_args(event)
-        async with self.p.db.transaction():
-            player = await self.p.db.get_player(uid)
-            if not player:
-                yield event.plain_result("请先发送「修仙注册」踏入仙途。")
-                return
-            gifts = await self.p.db.get_pending_gifts(uid)
-            if not gifts:
-                yield event.plain_result("当前没有待接收的道友赠礼。")
-                return
-            target_gift = gifts[0]
-            if args and args[0].isdigit():
-                gid = int(args[0])
-                matched = [g for g in gifts if g["id"] == gid]
-                if not matched:
-                    yield event.plain_result(f"未找到编号为 #{gid} 的待接收赠礼。")
-                    return
-                target_gift = matched[0]
-
-            iname = target_gift["item_name"]
-            cnt = int(target_gift["count"])
-            if self.p.config_manager.is_pill(iname):
-                self.p.pill_mgr.add_pill(player, iname, cnt)
-                dest = "丹药背包"
-            else:
-                ok, err = self.p.ring_mgr.add_item(player, iname, cnt)
                 if not ok:
                     yield event.plain_result(err)
                     return
+                self.p.pill_mgr.add_pill(receiver, item_name, count)
+                dest = "丹药背包"
+            else:
+                ok, err = self.p.ring_mgr.remove_item(sender, item_name, count)
+                if not ok:
+                    yield event.plain_result(err)
+                    return
+                self.p.ring_mgr.add_item(receiver, item_name, count, force=True)
                 dest = "储物戒"
 
-            await self.p.db.delete_pending_gift(target_gift["id"])
-            await self.p.db.update_player(player)
+            await self.p.db.update_player(sender)
+            await self.p.db.update_player(receiver)
 
         yield event.plain_result(
-            f"🎁 已收下【{target_gift['sender_name']}】赠予的【{iname}】x{cnt}（已入{dest}）！"
-        )
-
-    async def handle_reject_gift(self, event):
-        uid = str(event.get_sender_id())
-        args = get_command_args(event)
-        async with self.p.db.transaction():
-            gifts = await self.p.db.get_pending_gifts(uid)
-            if not gifts:
-                yield event.plain_result("当前没有待处理的道友赠礼。")
-                return
-            target_gift = gifts[0]
-            if args and args[0].isdigit():
-                gid = int(args[0])
-                matched = [g for g in gifts if g["id"] == gid]
-                if not matched:
-                    yield event.plain_result(f"未找到编号为 #{gid} 的待处理赠礼。")
-                    return
-                target_gift = matched[0]
-
-            sender = await self.p.db.get_player(target_gift["sender_id"])
-            if sender:
-                iname = target_gift["item_name"]
-                cnt = int(target_gift["count"])
-                if self.p.config_manager.is_pill(iname):
-                    self.p.pill_mgr.add_pill(sender, iname, cnt)
-                else:
-                    self.p.ring_mgr.add_item(sender, iname, cnt, force=True)
-                await self.p.db.update_player(sender)
-            await self.p.db.delete_pending_gift(target_gift["id"])
-
-        yield event.plain_result(
-            f"已婉拒【{target_gift['sender_name']}】赠予的【{target_gift['item_name']}】x{target_gift['count']}，物品已原路退回。"
+            f"🎁 赠礼已直接送达！\n【{sender.user_name}】赠予【{receiver.user_name}】的【{item_name}】x{count} 已自动收入对方{dest}。"
         )

@@ -70,7 +70,7 @@ HELP_SECTIONS: List[Tuple[str, int, List[Tuple[str, str]]]] = [
         ],
     ),
     (
-        "历练系统（保底收菜 + 开盲盒）",
+        "历练系统",
         3,
         [
             ("修仙历练", "查看 5 大地图与\n短/中/长途概率矩阵"),
@@ -81,27 +81,33 @@ HELP_SECTIONS: List[Tuple[str, int, List[Tuple[str, str]]]] = [
         ],
     ),
     (
-        "随身灵田（QQ 农场偷菜）",
+        "随身灵田",
         3,
         [
-            ("修仙灵田 [@道友]", "查看自己随身药园\n或偷看群友成熟状态"),
+            ("修仙灵田 [@道友]", "返回 2.5D 药园土地图\n支持偷看群友成熟状态"),
             ("修仙种子", "查看 6 档灵草种子\n售价、耗时与产出"),
             ("修仙买种子 <名> [数]", "购买灵草种子\n存入储物戒待播种"),
-            ("修仙种植 <名> [数]", "一键播种到空闲地块\n不填数量自动种满"),
-            ("修仙收获", "一键收获成熟灵草\n灵土可触发稀有变异"),
+            ("修仙种植 <名> [数]", "一键播种到空闲地块\n返回最新药园土地图"),
+            ("修仙收获", "一键收获全部成熟灵草\n灵土可触发稀有变异"),
+            ("修仙除虫 [@道友]", "清除自己或群友噬灵虫\n防止减产并获修为答谢"),
+            ("修仙铲除", "一键翻土清理枯萎地\n恢复空闲并获劳作修为"),
             ("修仙开垦灵田", "横向扩建药园地块\n初始 2 块上限 9 块"),
-            ("修仙改良灵土", "凡土→灵土→息壤→仙土\n提速增产加变异率"),
+            ("修仙改良灵土", "凡土→灵土→息壤→仙土\n提速增产且灵草瞬熟"),
             ("修仙浇水 @道友", "施灵雨减 10% 成熟时间\n自己获修为灵石答谢"),
             ("修仙偷菜 @道友", "顺手牵羊成熟灵草\n设保底｜失败全群通报"),
             ("修仙服用灵草 <名> [数]", "直接吃换修为\n变异灵草加破境概率"),
-            ("修仙出售灵草 <名|全部>", "坊市低买高卖变现\n支持一键卖出全部"),
+            ("修仙出售灵草 <名|全部>", "坊市低买高卖变现\n一键卖会自动跳过加锁"),
+            ("修仙锁草 <灵草名>", "锁定珍稀灵草防误卖\n一键出售时自动跳过"),
+            ("修仙解草 <灵草名>", "解除灵草保护锁\n恢复正常坊市出售"),
         ],
     ),
     (
         "三阁商店、丹道与储物戒",
         3,
         [
-            ("修仙丹阁 / 器阁 / 百宝阁", "查看三阁随机货架\n定时刷新与浮动折扣"),
+            ("修仙丹阁", "查看丹阁随机货架\n破境丹与功能丹药"),
+            ("修仙器阁", "查看器阁随机货架\n各阶神兵利器"),
+            ("修仙百宝阁", "查看百宝阁货架\n防具、功法与储物戒"),
             ("修仙购买 <名> [数]", "从三阁购置丹药\n兵器、功法或储物戒"),
             ("修仙物品信息 <名>", "查询兵器、灵草、法宝\n属性与参考价格"),
             ("修仙丹药", "查看丹药背包库存\n展示品级与数量"),
@@ -116,8 +122,7 @@ HELP_SECTIONS: List[Tuple[str, int, List[Tuple[str, str]]]] = [
             ("修仙换戒 <戒名>", "更换更高阶储物戒\n不填名查看戒图鉴"),
             ("修仙丢弃 <名> [数]", "丢弃不需要的物品\n释放储物戒空间"),
             ("修仙搜物 <关键词>", "跨储物戒与丹药背包\n快速检索物品数量"),
-            ("修仙赠予 @道友 <名>", "末尾可加数量\n向道友寄出物品丹药"),
-            ("修仙接收 / 拒绝 [编号]", "收下或原路退回\n道友寄来的赠礼"),
+            ("修仙赠予 @道友 <名>", "末尾可加数量\n赠礼直接到账无需同意"),
         ],
     ),
     (
@@ -127,9 +132,9 @@ HELP_SECTIONS: List[Tuple[str, int, List[Tuple[str, str]]]] = [
             ("修仙切磋 @道友", "以武会友切磋较量\n点到为止零损耗"),
             ("修仙决斗 @道友", "按综合战力真刀交锋\n胜者夺少量灵石修为"),
             ("修仙双修 @道友", "发起双修共参大道\n每 6 小时可双修一次"),
-            ("修仙接受 / 拒绝双修", "同意或婉拒道友的\n双修邀请"),
+            ("修仙接受双修", "同意道友发来的\n双修邀请共增修为"),
+            ("修仙拒绝双修", "婉拒道友发来的\n双修邀请"),
             ("修仙排行 [类型]", "类型：境界 / 战力 /\n灵石 / 偷菜"),
-            ("修仙帮助", "别名：修仙菜单、修仙指令\n查看本指令总览图"),
         ],
     ),
 ]
@@ -148,7 +153,6 @@ def render_help_image() -> Image.Image:
     desc_font = load_font(14)
     footer_font = load_font(14)
 
-    # 预先精确计算整图高度
     header_y = 26
     logo_size = 104
     y_cursor = header_y + logo_size + 28
@@ -161,7 +165,6 @@ def render_help_image() -> Image.Image:
     img = _create_vertical_gradient(width, total_height, COLOR_BG_TOP, COLOR_BG_BOT)
     draw = ImageDraw.Draw(img)
 
-    # 绘制顶部 Logo 与主副标题
     logo_path = PLUGIN_ROOT / "logo.png"
     try:
         logo = Image.open(logo_path).convert("RGBA").resize((logo_size, logo_size), Image.Resampling.LANCZOS)
@@ -188,15 +191,12 @@ def render_help_image() -> Image.Image:
         font=subtitle_font,
     )
 
-    # 分隔浅线
     sep_y = header_y + logo_size + 14
     draw.line([(margin_x, sep_y), (width - margin_x, sep_y)], fill=COLOR_CARD_BORDER, width=1)
 
-    # 绘制各章节与圆角卡片
     y = sep_y + 20
     usable_w = width - margin_x * 2
     for sec_title, cols, cmds in HELP_SECTIONS:
-        # 左侧竖向主题色条 + 章节名
         draw.rounded_rectangle([margin_x, y + 3, margin_x + 6, y + 25], radius=3, fill=COLOR_PRIMARY)
         draw.text((margin_x + 16, y), sec_title, fill=COLOR_TITLE, font=section_font)
         y += 38
@@ -210,7 +210,6 @@ def render_help_image() -> Image.Image:
             x1 = x0 + card_w
             y1 = y0 + card_h
 
-            # 柔和卡片投影与主体
             draw.rounded_rectangle(
                 [x0 + 2, y0 + 3, x1 + 2, y1 + 3], radius=14, fill=COLOR_CARD_SHADOW
             )
@@ -231,7 +230,6 @@ def render_help_image() -> Image.Image:
         rows = math.ceil(len(cmds) / cols)
         y += rows * (card_h + card_gap) + 22
 
-    # 底部参数约定
     draw.text(
         (width // 2, total_height - 26),
         "提示：<参数> 表示必填，[参数] 表示可选｜命令别名：修仙帮助 / 修仙菜单 / 修仙指令",

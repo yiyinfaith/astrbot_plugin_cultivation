@@ -538,7 +538,9 @@ class CultivationAdminAPI:
                     "plant_time": p.plant_time,
                     "mature_time": p.mature_time,
                     "remaining_seconds": max(0, p.mature_time - now),
-                    "is_mature": bool(p.seed_id and now >= p.mature_time),
+                    "is_mature": bool(p.seed_id and not p.is_withered and now >= p.mature_time),
+                    "is_withered": bool(p.is_withered),
+                    "pests": self.p.farm_mgr.compute_pest_count(p, now),
                     "base_yield": p.base_yield,
                     "stolen_count": p.stolen_count,
                     "water_count": p.water_count,
@@ -744,5 +746,5 @@ class CultivationAdminAPI:
         return {
             "gifts_cleaned": g_cnt,
             "dual_cleaned": d_cnt,
-            "message": f"维护完成：已清理 {g_cnt} 条过期赠予与 {d_cnt} 条过期双修邀请",
+            "message": f"维护完成：已清理 {d_cnt} 条过期双修邀请",
         }

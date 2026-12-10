@@ -220,22 +220,65 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(ok_fail)
         self.assertIn("药园吃瓜", fail_msg)
 
-        # 6. f1 一键收获（触发变异）-> 直接服用变异灵草加破境成功率 -> 一键卖出剩余灵草变现
+        # 6. f1 一键收获（触发变异且地块进入枯萎）-> 铲除枯萎 -> 锁草防误卖 -> 直接服用与一键出售
         with patch("random.random", return_value=0.0):
             ok_h, hmsg = await fm.harvest_all("f1")
         self.assertTrue(ok_h, hmsg)
         self.assertIn("变异", hmsg)
+        self.assertIn("枯萎", hmsg)
+
+        plots_withered = await self.plugin.db.get_farm_plots("f1")
+        self.assertTrue(all(pl.is_withered for pl in plots_withered))
+
+        # 铲除枯萎恢复空闲并获修为
+        f1_pre_shov = await self.plugin.db.get_player("f1")
+        ok_shov, shov_msg = await fm.shovel_withered("f1")
+        self.assertTrue(ok_shov, shov_msg)
+        self.assertEqual(len(await self.plugin.db.get_farm_plots("f1")), 0)
+        f1_post_shov = await self.plugin.db.get_player("f1")
+        self.assertGreater(f1_post_shov.experience, f1_pre_shov.experience)
+
+        # 锁草防误卖测试：锁定青灵草后，一键出售会跳过青灵草
+        ok_lk, _ = await fm.lock_herb("f1", "青灵草", lock=True)
+        self.assertTrue(ok_lk)
 
         ok_eat, emsg = await fm.eat_herb("f1", "千年青灵草", 1)
         self.assertTrue(ok_eat, emsg)
         f1_after_eat = await self.plugin.db.get_player("f1")
         self.assertGreater(f1_after_eat.level_up_rate, 0)
 
-        gold_before_sell = f1_after_eat.gold
+        ok_sell_locked, sell_locked_msg = await fm.sell_herb("f1", "全部")
+        # 千年青灵草可能还有剩余或全部被锁；无论如何青灵草必须仍保留在储物戒中
+        f1_check = await self.plugin.db.get_player("f1")
+        self.assertGreater(f1_check.get_storage_ring_items().get("青灵草", 0), 0)
+
+        # 解锁后可全部卖出
+        ok_ulk, _ = await fm.lock_herb("f1", "青灵草", lock=False)
+        self.assertTrue(ok_ulk)
+        gold_before_sell = f1_check.gold
         ok_sell, sell_msg = await fm.sell_herb("f1", "全部")
         self.assertTrue(ok_sell, sell_msg)
         f1_after_sell = await self.plugin.db.get_player("f1")
         self.assertGreater(f1_after_sell.gold, gold_before_sell)
+
+        # 验证灵田指令返回 2.5D 土地图片（JPEG）
+        farm_out = []
+        async for item in self.plugin.cmd_farm_view(FakeEvent("f1", "修仙灵田")):
+            farm_out.append(item)
+        self.assertEqual(len(farm_out), 1)
+        self.assertIsInstance(farm_out[0], list)
+        self.assertTrue(farm_out[0][-1].data.startswith(b"\xff\xd8\xff"))
+
+        # 验证赠予直接到账（无需接收/拒绝）
+        f1_now = await self.plugin.db.get_player("f1")
+        self.plugin.pill_mgr.add_pill(f1_now, "炼气丹", 2)
+        await self.plugin.db.update_player(f1_now)
+        gift_res = await run_cmd(
+            self.plugin.cmd_gift(FakeEvent("f1", "修仙赠予 炼气丹 1", at_ids=["f2"]))
+        )
+        self.assertIn("直接送达", gift_res[0])
+        self.assertEqual((await self.plugin.db.get_player("f1")).get_pills_inventory().get("炼气丹"), 1)
+        self.assertEqual((await self.plugin.db.get_player("f2")).get_pills_inventory().get("炼气丹"), 1)
 
     async def test_dual_cultivation_and_pvp_with_at_component(self):
         await run_cmd(self.plugin.cmd_register(FakeEvent("c1", "修仙注册", "剑修甲")))

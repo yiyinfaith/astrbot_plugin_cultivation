@@ -1,7 +1,8 @@
-"""独立随身药园灵田系统（QQ农场偷菜版，完全解耦洞府）。"""
+"""独立随身药园灵田系统（QQ农场偷菜 + 2.5D 土地可视化 + 除虫/铲除/锁草）。"""
 
 from __future__ import annotations
 
+import hashlib
 import random
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -15,6 +16,9 @@ from ..utils.common import format_duration, today_str
 
 
 class SpiritFarmManager:
+    PEST_MIN_ELAPSED_RATIO = 0.30  # 生长超过 30% 后开始可能滋生噬灵虫
+    PEST_RESPAWN_SECONDS = 1800    # 除虫后至少 30 分钟内不再滋生
+
     def __init__(
         self,
         db: DataBase,
@@ -39,6 +43,156 @@ class SpiritFarmManager:
     def max_plots(self) -> int:
         return int(self.cfg.get("max_plots", 9))
 
+    def compute_pest_count(self, plot: SpiritFarmPlot, now: Optional[int] = None) -> int:
+        """离线确定性噬灵虫推演（不写库、不随机闪烁，除虫后立即清零）。"""
+        if not plot.seed_id or plot.is_withered:
+            return 0
+        ts = int(now if now is not None else time.time())
+        span = max(60, plot.mature_time - plot.plant_time)
+        elapsed = max(0, ts - plot.plant_time)
+        if elapsed < int(span * self.PEST_MIN_ELAPSED_RATIO):
+            return 0
+        if plot.pests_cleared_at > 0 and (ts - plot.pests_cleared_at) < self.PEST_RESPAWN_SECONDS:
+            return 0
+        # 已经成熟后如果之前已除过虫则不再新滋生
+        if ts >= plot.mature_time and plot.pests_cleared_at >= plot.mature_time:
+            return 0
+        # 基于地块与种植时间戳做确定性哈希
+        bucket = max(1, (ts - max(plot.plant_time, plot.pests_cleared_at)) // 1800)
+        digest = hashlib.sha256(
+            f"{plot.user_id}:{plot.plot_index}:{plot.plant_time}:{bucket}".encode("utf-8")
+        ).digest()
+        roll = digest[0] % 100
+        if roll < 52:
+            return 0
+        if roll < 80:
+            return 1
+        if roll < 94:
+            return 2
+        return 3
+
+    async def build_farm_snapshot(self, owner_id: str) -> Optional[Dict[str, Any]]:
+        """生成用于 2.5D 灵田土地图片渲染的完整快照。"""
+        player = await self.db.get_player(owner_id)
+        if not player:
+            return None
+        profile = await self.db.get_or_create_farm_profile(owner_id, self.initial_plots)
+        plots = await self.db.get_farm_plots(owner_id)
+        plot_map = {p.plot_index: p for p in plots}
+        soil = self.config_manager.get_soil_level(profile.soil_level)
+        now = int(time.time())
+
+        plot_views: List[Dict[str, Any]] = []
+        mature_count = 0
+        growing_count = 0
+        withered_count = 0
+        pest_total = 0
+
+        for idx in range(1, self.max_plots + 1):
+            unlocked = idx <= profile.unlocked_plots
+            p = plot_map.get(idx)
+            if not unlocked:
+                plot_views.append(
+                    {
+                        "plot_index": idx,
+                        "unlocked": False,
+                        "is_next_unlock": idx == profile.unlocked_plots + 1,
+                        "status": "locked",
+                    }
+                )
+                continue
+
+            if not p or (not p.seed_id and not p.is_withered):
+                plot_views.append(
+                    {
+                        "plot_index": idx,
+                        "unlocked": True,
+                        "status": "empty",
+                    }
+                )
+                continue
+
+            seed = self.config_manager.get_seed_by_id(p.seed_id)
+            herb_name = seed["herb_name"] if seed else (p.seed_id or "灵草")
+
+            if p.is_withered:
+                withered_count += 1
+                plot_views.append(
+                    {
+                        "plot_index": idx,
+                        "unlocked": True,
+                        "status": "withered",
+                        "seed_id": p.seed_id,
+                        "herb_name": herb_name,
+                    }
+                )
+                continue
+
+            pests = self.compute_pest_count(p, now)
+            pest_total += pests
+            span = max(1, p.mature_time - p.plant_time)
+            if now >= p.mature_time:
+                mature_count += 1
+                remain = max(1, p.base_yield - p.stolen_count)
+                plot_views.append(
+                    {
+                        "plot_index": idx,
+                        "unlocked": True,
+                        "status": "mature",
+                        "seed_id": p.seed_id,
+                        "herb_name": herb_name,
+                        "stage": 3,
+                        "progress": 1.0,
+                        "remaining_seconds": 0,
+                        "expected_yield": remain,
+                        "stolen_count": p.stolen_count,
+                        "water_count": p.water_count,
+                        "pests": pests,
+                    }
+                )
+            else:
+                growing_count += 1
+                elapsed = max(0, now - p.plant_time)
+                progress = min(0.99, elapsed / span)
+                stage = 0 if progress < 0.28 else (1 if progress < 0.65 else 2)
+                plot_views.append(
+                    {
+                        "plot_index": idx,
+                        "unlocked": True,
+                        "status": "growing",
+                        "seed_id": p.seed_id,
+                        "herb_name": herb_name,
+                        "stage": stage,
+                        "progress": progress,
+                        "remaining_seconds": max(0, p.mature_time - now),
+                        "expected_yield": p.base_yield,
+                        "stolen_count": 0,
+                        "water_count": p.water_count,
+                        "pests": pests,
+                    }
+                )
+
+        return {
+            "user_id": player.user_id,
+            "user_name": player.user_name,
+            "level_name": player.get_level(self.config_manager),
+            "cultivation_type": player.cultivation_type,
+            "experience": player.experience,
+            "required_exp": player.get_required_exp(self.config_manager),
+            "gold": player.gold,
+            "unlocked_plots": profile.unlocked_plots,
+            "max_plots": self.max_plots,
+            "soil_level": profile.soil_level,
+            "soil_name": soil["name"],
+            "steal_success_count": profile.steal_success_count,
+            "water_help_count": profile.water_help_count,
+            "mature_count": mature_count,
+            "growing_count": growing_count,
+            "withered_count": withered_count,
+            "pest_total": pest_total,
+            "plots": plot_views,
+        }
+
     def format_seed_shop(self, player: Player) -> str:
         seeds = self.cfg.get("seeds", [])
         lines = [
@@ -62,56 +216,32 @@ class SpiritFarmManager:
     async def format_farm_view(self, viewer_id: str, target_id: Optional[str] = None) -> str:
         uid = str(target_id or viewer_id)
         is_self = uid == str(viewer_id)
-        player = await self.db.get_player(uid)
-        if not player:
+        snap = await self.build_farm_snapshot(uid)
+        if not snap:
             return "请先发送「修仙注册」踏入仙途。" if is_self else "对方尚未入道，没有随身药园。"
 
-        profile = await self.db.get_or_create_farm_profile(uid, self.initial_plots)
-        plots = await self.db.get_farm_plots(uid)
-        plot_map = {p.plot_index: p for p in plots}
-        soil = self.config_manager.get_soil_level(profile.soil_level)
-        now = int(time.time())
-
-        header = f"🌿 【{player.user_name}的随身药园】" if is_self else f"👀 【偷看 {player.user_name} 的随身药园】"
+        header = f"🌿 【{snap['user_name']}的随身药园】" if is_self else f"👀 【偷看 {snap['user_name']} 的随身药园】"
         lines = [
             header,
-            f"灵土：{soil['name']}（成熟-{int(soil['time_reduction']*100)}%｜产量+{soil['yield_bonus']}｜变异{int(soil['mutation_rate']*100)}%）",
-            f"地块：{len([p for p in plots if p.seed_id])}/{profile.unlocked_plots} 已种植（上限 {self.max_plots} 块）",
-            f"互动战绩：偷菜成功 {profile.steal_success_count} 次｜帮浇水 {profile.water_help_count} 次",
-            "",
+            f"灵土：{snap['soil_name']}（Lv.{snap['soil_level']}）｜地块：{snap['unlocked_plots']}/{snap['max_plots']} 已开垦",
+            f"概览：成熟 {snap['mature_count']}｜生长中 {snap['growing_count']}｜枯萎 {snap['withered_count']}｜虫害 {snap['pest_total']} 只",
         ]
-
-        mature_cnt = 0
-        growing_cnt = 0
-        for idx in range(1, profile.unlocked_plots + 1):
-            plot = plot_map.get(idx)
-            if not plot or not plot.seed_id:
-                lines.append(f"[{idx}号地] 🟫 空闲（等待播种）")
+        for pv in snap["plots"]:
+            if not pv["unlocked"]:
                 continue
-            seed = self.config_manager.get_seed_by_id(plot.seed_id)
-            hname = seed["herb_name"] if seed else plot.seed_id
-            if now >= plot.mature_time:
-                mature_cnt += 1
-                remain = max(1, plot.base_yield - plot.stolen_count)
-                steal_tag = f"，已被顺走 {plot.stolen_count} 株" if plot.stolen_count > 0 else ""
-                lines.append(f"[{idx}号地] ✨ {hname}【已成熟】预计 {remain} 株{steal_tag}")
+            idx = pv["plot_index"]
+            st = pv["status"]
+            if st == "empty":
+                lines.append(f"[{idx}号] 空闲")
+            elif st == "withered":
+                lines.append(f"[{idx}号] 🥀 {pv['herb_name']}（已枯萎，发「修仙铲除」翻土）")
+            elif st == "mature":
+                pest_s = f" 🐛×{pv['pests']}" if pv["pests"] else ""
+                steal_s = f" 被偷×{pv['stolen_count']}" if pv["stolen_count"] else ""
+                lines.append(f"[{idx}号] ✨ {pv['herb_name']}【已成熟】约 {pv['expected_yield']} 株{steal_s}{pest_s}")
             else:
-                growing_cnt += 1
-                left = format_duration(plot.mature_time - now)
-                water_tag = f"（已浇水 {plot.water_count} 次）" if plot.water_count > 0 else ""
-                lines.append(f"[{idx}号地] 🌱 {hname}｜生长中，剩余 {left}{water_tag}")
-
-        lines.append("")
-        if is_self:
-            lines.append("常用：修仙种子 / 修仙买种子 / 修仙种植 / 修仙收获 / 修仙开垦灵田 / 修仙改良灵土")
-            lines.append("消化：修仙服用灵草 <名> [数]｜修仙出售灵草 <名|全部> [数]｜修仙炼丹")
-        else:
-            tips = []
-            if mature_cnt > 0:
-                tips.append(f"有 {mature_cnt} 块已成熟，可尝试「修仙偷菜 @对方」")
-            if growing_cnt > 0:
-                tips.append(f"有 {growing_cnt} 块生长中，可发「修仙浇水 @对方」赚答谢")
-            lines.append("；".join(tips) if tips else "对方药园空空如也，改日再来串门吧。")
+                pest_s = f" 🐛×{pv['pests']}" if pv["pests"] else ""
+                lines.append(f"[{idx}号] 🌱 {pv['herb_name']} 剩 {format_duration(pv['remaining_seconds'])}{pest_s}")
         return "\n".join(lines)
 
     async def buy_seed(self, user_id: str, seed_query: str, count: int = 1) -> Tuple[bool, str]:
@@ -159,9 +289,12 @@ class SpiritFarmManager:
 
             profile = await self.db.get_or_create_farm_profile(user_id, self.initial_plots)
             plots = await self.db.get_farm_plots(user_id)
-            occupied = {p.plot_index for p in plots if p.seed_id}
+            occupied = {p.plot_index for p in plots if p.seed_id or p.is_withered}
+            withered_cnt = sum(1 for p in plots if p.is_withered)
             empty_slots = [i for i in range(1, profile.unlocked_plots + 1) if i not in occupied]
             if not empty_slots:
+                if withered_cnt > 0:
+                    return False, f"药园有 {withered_cnt} 块已枯萎地块占着空位，请先发送「修仙铲除」翻土清理后再播种！"
                 return False, f"当前 {profile.unlocked_plots} 块灵田已种满！可等待收获或发送「修仙开垦灵田」扩建。"
 
             want = len(empty_slots) if count is None else max(1, int(count))
@@ -188,6 +321,8 @@ class SpiritFarmManager:
                         stolen_by=[],
                         watered_by=[],
                         water_count=0,
+                        is_withered=False,
+                        pests_cleared_at=0,
                     )
                 )
             await self.db.update_player(player)
@@ -197,7 +332,7 @@ class SpiritFarmManager:
                 True,
                 (
                     f"🌱 播种成功！已在 {slots_str} 地块种下【{seed_name}】x{actual}。\n"
-                    f"预计成熟时间：{format_duration(grow_sec)}（{soil['name']}加持，每块预计产 {expected_yield} 株）"
+                    f"预计成熟：{format_duration(grow_sec)}（{soil['name']}加持，每块预计产 {expected_yield} 株）"
                 ),
             )
 
@@ -210,10 +345,15 @@ class SpiritFarmManager:
             plots = await self.db.get_farm_plots(user_id)
             now = int(time.time())
 
-            mature_plots = [p for p in plots if p.seed_id and now >= p.mature_time]
+            mature_plots = [
+                p for p in plots if p.seed_id and not p.is_withered and now >= p.mature_time
+            ]
             if not mature_plots:
-                growing = [p for p in plots if p.seed_id and now < p.mature_time]
+                growing = [p for p in plots if p.seed_id and not p.is_withered and now < p.mature_time]
                 if not growing:
+                    withered = [p for p in plots if p.is_withered]
+                    if withered:
+                        return False, f"药园共有 {len(withered)} 块枯萎地，请先发送「修仙铲除」翻土后再播种。"
                     return False, "随身药园空空如也，先去「修仙种植」播下灵草吧。"
                 soonest = min(p.mature_time - now for p in growing)
                 return False, f"灵草尚未成熟，最快的一株还需 {format_duration(soonest)}。"
@@ -225,26 +365,37 @@ class SpiritFarmManager:
             gained_herbs: Dict[str, int] = {}
             rare_hits: List[str] = []
             stolen_total = 0
+            pest_penalty_plots = 0
 
             for plot in mature_plots:
                 seed = self.config_manager.get_seed_by_id(plot.seed_id)
                 if not seed:
                     await self.db.delete_farm_plot(user_id, plot.plot_index)
                     continue
-                qty = max(min_keep, plot.base_yield - plot.stolen_count)
+                pests = self.compute_pest_count(plot, now)
+                raw_qty = max(min_keep, plot.base_yield - plot.stolen_count)
+                if pests > 0:
+                    pest_penalty_plots += 1
+                    qty = max(min_keep, int(round(raw_qty * max(0.55, 1.0 - pests * 0.12))))
+                else:
+                    qty = raw_qty
                 stolen_total += plot.stolen_count
                 herb_name = seed["herb_name"]
                 gained_herbs[herb_name] = gained_herbs.get(herb_name, 0) + qty
 
-                # 变异判定：每块成熟地有概率额外爆出 1 株稀有变异灵草
                 if seed.get("rare_herb_name") and random.random() < mutation_rate:
                     rname = seed["rare_herb_name"]
                     gained_herbs[rname] = gained_herbs.get(rname, 0) + 1
                     rare_hits.append(rname)
 
-                await self.db.delete_farm_plot(user_id, plot.plot_index)
+                # 收获后进入枯萎状态，等待「修仙铲除」翻土
+                plot.is_withered = True
+                plot.stolen_count = 0
+                plot.stolen_by = []
+                plot.watered_by = []
+                plot.water_count = 0
+                await self.db.save_farm_plot(plot)
 
-            # 存入储物戒（收获强制入戒不因满格丢草）
             for hname, cnt in gained_herbs.items():
                 self.ring_manager.add_item(player, hname, cnt, force=True)
 
@@ -253,14 +404,77 @@ class SpiritFarmManager:
             gain_str = "、".join(f"{k} x{v}" for k, v in gained_herbs.items())
             lines = [
                 f"🧺 【药园丰收】一键收获了 {len(mature_plots)} 块灵田！",
-                f"收获灵草：{gain_str}（已全部存入储物戒）",
+                f"收获灵草：{gain_str}（已存入储物戒）",
             ]
             if rare_hits:
-                lines.append(f"✨ 灵土孕奇！发生变异，额外喜获稀有灵草：{'、'.join(rare_hits)}！")
+                lines.append(f"✨ 灵土孕奇变异，额外喜获：{'、'.join(rare_hits)}！")
+            if pest_penalty_plots > 0:
+                lines.append(f"🐛 有 {pest_penalty_plots} 块地收获前未除虫，产量略有折损（下次记得先发「修仙除虫」）。")
             if stolen_total > 0:
-                lines.append(f"😤 遗憾的是，成熟期间共被狡猾群友顺走了 {stolen_total} 株。")
-            lines.append("提示：灵草可「修仙服用灵草」增修为/破境、「修仙出售灵草」变现，或「修仙炼丹」。")
+                lines.append(f"😤 成熟期间共被狡猾群友顺走了 {stolen_total} 株。")
+            lines.append("🥀 收获后的地块已枯萎，发送「修仙铲除」一键翻土赚修为！")
             return True, "\n".join(lines)
+
+    async def shovel_withered(self, user_id: str) -> Tuple[bool, str]:
+        """一键铲除全部枯萎地块并翻土获修为。"""
+        async with self.db.transaction():
+            player = await self.db.get_player(user_id)
+            if not player:
+                return False, "请先发送「修仙注册」踏入仙途。"
+            plots = await self.db.get_farm_plots(user_id)
+            withered = [p for p in plots if p.is_withered]
+            if not withered:
+                return False, "药园里没有需要铲除的枯萎地块。"
+            for p in withered:
+                await self.db.delete_farm_plot(user_id, p.plot_index)
+            exp_gain = len(withered) * 25
+            player.experience += exp_gain
+            await self.db.update_player(player)
+            return (
+                True,
+                f"🧹 已翻土铲除 {len(withered)} 块枯萎灵田，地块恢复空闲并获劳作修为 +{exp_gain}！",
+            )
+
+    async def clear_pests(self, actor_id: str, target_id: Optional[str] = None) -> Tuple[bool, str]:
+        """一键清除自己或群友药园里的噬灵虫。"""
+        owner_id = str(target_id or actor_id)
+        is_self = owner_id == str(actor_id)
+        async with self.db.transaction():
+            actor = await self.db.get_player(actor_id)
+            if not actor:
+                return False, "请先发送「修仙注册」踏入仙途。"
+            owner = actor if is_self else await self.db.get_player(owner_id)
+            if not owner:
+                return False, "对方尚未入道，没有随身药园。"
+
+            plots = await self.db.get_farm_plots(owner_id)
+            now = int(time.time())
+            total_bugs = 0
+            affected_plots = 0
+            for p in plots:
+                cnt = self.compute_pest_count(p, now)
+                if cnt > 0:
+                    total_bugs += cnt
+                    affected_plots += 1
+                    p.pests_cleared_at = now
+                    await self.db.save_farm_plot(p)
+
+            if total_bugs == 0:
+                who = "你的" if is_self else f"【{owner.user_name}】的"
+                return False, f"{who}随身药园干干净净，目前没有噬灵虫作祟。"
+
+            exp_gain = total_bugs * 30
+            gold_gain = 0 if is_self else total_bugs * 15
+            actor.experience += exp_gain
+            actor.gold += gold_gain
+            await self.db.update_player(actor)
+
+            if is_self:
+                return True, f"🪲 已施法清除 {affected_plots} 块地共 {total_bugs} 只噬灵虫，修为 +{exp_gain}！"
+            return (
+                True,
+                f"🪲 你帮【{owner.user_name}】清除了 {affected_plots} 块地共 {total_bugs} 只噬灵虫，获答谢：修为 +{exp_gain}、灵石 +{gold_gain}！",
+            )
 
     async def unlock_plot(self, user_id: str) -> Tuple[bool, str]:
         async with self.db.transaction():
@@ -314,12 +528,23 @@ class SpiritFarmManager:
             profile.soil_level = int(next_soil["level"])
             await self.db.update_player(player)
             await self.db.update_farm_profile(profile)
+
+            # 对照经典农场机制：改良土地时灵气灌顶，当前生长中的灵草立即成熟
+            now = int(time.time())
+            ripened = 0
+            for p in await self.db.get_farm_plots(user_id):
+                if p.seed_id and not p.is_withered and p.mature_time > now:
+                    p.mature_time = now - 1
+                    await self.db.save_farm_plot(p)
+                    ripened += 1
+
+            ripen_note = f"\n⚡ 灵土晋升引发灵气灌顶，当前 {ripened} 块生长中的灵草已瞬间成熟！" if ripened else ""
             return (
                 True,
                 (
                     f"✨ 灵土改良成功！药园土质晋升为【{next_soil['name']}】！\n"
                     f"新加成：成熟时间 -{int(next_soil['time_reduction']*100)}%｜每块额外产量 +{next_soil['yield_bonus']} 株｜变异率 {int(next_soil['mutation_rate']*100)}%\n"
-                    f"消耗：{cost:,} 灵石｜剩余：{player.gold:,} 灵石"
+                    f"消耗：{cost:,} 灵石｜剩余：{player.gold:,} 灵石{ripen_note}"
                 ),
             )
 
@@ -342,7 +567,7 @@ class SpiritFarmManager:
             watered_plots = 0
             total_reduced_sec = 0
             for plot in plots:
-                if not plot.seed_id or now >= plot.mature_time:
+                if not plot.seed_id or plot.is_withered or now >= plot.mature_time:
                     continue
                 if str(actor_id) in plot.watered_by or plot.water_count >= max_water:
                     continue
@@ -405,11 +630,10 @@ class SpiritFarmManager:
 
             candidates: List[SpiritFarmPlot] = []
             for p in plots:
-                if not p.seed_id or now < p.mature_time:
+                if not p.seed_id or p.is_withered or now < p.mature_time:
                     continue
                 if str(thief_id) in p.stolen_by:
                     continue
-                # 严格保底：剩余产量必须 > min_keep 且未达单块被偷上限
                 if p.base_yield - p.stolen_count <= min_keep:
                     continue
                 if p.stolen_count >= max_steal_per_plot:
@@ -422,7 +646,6 @@ class SpiritFarmManager:
             thief_profile = await self.db.get_or_create_farm_profile(thief_id, self.initial_plots)
             await self.db.increment_farm_daily(thief_id, day, steal_delta=1)
 
-            # 判定是否被护园灵犬/灵阵抓包
             if random.random() < self.settings.farm_steal_fail_rate:
                 thief_profile.steal_fail_count += 1
                 gold_pen = min(thief.gold, int(self.cfg.get("steal_fail_gold_penalty", 50)))
@@ -443,7 +666,6 @@ class SpiritFarmManager:
                 )
                 return True, msg
 
-            # 偷菜成功：选价值最高或随机一块成熟地顺走 1 株
             chosen = random.choice(candidates)
             seed = self.config_manager.get_seed_by_id(chosen.seed_id)
             herb_name = seed["herb_name"] if seed else "青灵草"
@@ -465,6 +687,31 @@ class SpiritFarmManager:
                     f"今日偷菜：{steal_used + 1}/{self.settings.farm_daily_steal_limit}"
                 ),
             )
+
+    async def lock_herb(self, user_id: str, herb_query: str, *, lock: bool) -> Tuple[bool, str]:
+        async with self.db.transaction():
+            player = await self.db.get_player(user_id)
+            if not player:
+                return False, "请先发送「修仙注册」踏入仙途。"
+            info = self.config_manager.get_herb_info(herb_query)
+            if not info:
+                return False, f"「{herb_query}」不是灵田灵草，无法{'加锁' if lock else '解锁'}。"
+            hname = info["name"]
+            profile = await self.db.get_or_create_farm_profile(user_id, self.initial_plots)
+            locked = list(profile.locked_herbs)
+            if lock:
+                if hname in locked:
+                    return False, f"【{hname}】已在保护锁中，一键出售时会自动跳过。"
+                locked.append(hname)
+                profile.locked_herbs = locked
+                await self.db.update_farm_profile(profile)
+                return True, f"🔒 已为【{hname}】加锁！执行「修仙出售灵草 全部」时会自动跳过它。"
+            if hname not in locked:
+                return False, f"【{hname}】并未加锁。"
+            locked.remove(hname)
+            profile.locked_herbs = locked
+            await self.db.update_farm_profile(profile)
+            return True, f"🔓 已解除【{hname}】的出售保护锁。"
 
     async def eat_herb(self, user_id: str, herb_name: str, count: int = 1) -> Tuple[bool, str]:
         count = max(1, min(999, int(count)))
@@ -503,14 +750,20 @@ class SpiritFarmManager:
             player = await self.db.get_player(user_id)
             if not player:
                 return False, "请先发送「修仙注册」踏入仙途。"
+            profile = await self.db.get_or_create_farm_profile(user_id, self.initial_plots)
+            locked_set = set(profile.locked_herbs)
             items = player.get_storage_ring_items()
 
             if herb_query.strip() in ("全部", "所有", "all"):
                 sold_lines: List[str] = []
+                skipped_locked: List[str] = []
                 total_gold = 0
                 for hname in self.config_manager.get_all_herb_names():
                     qty = items.get(hname, 0)
                     if qty <= 0:
+                        continue
+                    if hname in locked_set:
+                        skipped_locked.append(hname)
                         continue
                     info = self.config_manager.get_herb_info(hname)
                     if not info:
@@ -520,18 +773,23 @@ class SpiritFarmManager:
                     self.ring_manager.remove_item(player, hname, qty)
                     sold_lines.append(f"{hname}×{qty}({gain:,})")
                 if not sold_lines:
+                    if skipped_locked:
+                        return False, f"储物戒中所有灵草均已加锁（{'、'.join(skipped_locked)}），可先发「修仙解草」后再卖。"
                     return False, "储物戒中目前没有可出售的灵草。"
                 player.gold += total_gold
                 await self.db.update_player(player)
+                skip_note = f"\n🔒 已跳过加锁灵草：{'、'.join(skipped_locked)}" if skipped_locked else ""
                 return (
                     True,
-                    f"💰 【坊市一键卖草】\n售出：{'、'.join(sold_lines)}\n共得灵石 +{total_gold:,}（当前灵石：{player.gold:,}）",
+                    f"💰 【坊市一键卖草】\n售出：{'、'.join(sold_lines)}\n共得灵石 +{total_gold:,}（当前灵石：{player.gold:,}）{skip_note}",
                 )
 
             info = self.config_manager.get_herb_info(herb_query)
             if not info:
                 return False, f"「{herb_query}」不是灵田灵草，若想一键卖出全部灵草请发送「修仙出售灵草 全部」。"
             hname = info["name"]
+            if hname in locked_set:
+                return False, f"【{hname}】已加锁保护，请先发送「修仙解草 {hname}」后再出售。"
             have = items.get(hname, 0)
             if have <= 0:
                 return False, f"储物戒中没有【{hname}】。"

@@ -14,7 +14,7 @@ from astrbot.api import logger
 
 from ..models import Player, SpiritFarmPlot, SpiritFarmProfile, UserCd, UserStatus
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class DataBase:
@@ -179,6 +179,7 @@ class DataBase:
                 steal_success_count INTEGER NOT NULL DEFAULT 0,
                 steal_fail_count INTEGER NOT NULL DEFAULT 0,
                 water_help_count INTEGER NOT NULL DEFAULT 0,
+                locked_herbs TEXT NOT NULL DEFAULT '[]',
                 FOREIGN KEY (user_id) REFERENCES players(user_id) ON DELETE CASCADE
             );
 
@@ -193,6 +194,8 @@ class DataBase:
                 stolen_by TEXT NOT NULL DEFAULT '[]',
                 watered_by TEXT NOT NULL DEFAULT '[]',
                 water_count INTEGER NOT NULL DEFAULT 0,
+                is_withered INTEGER NOT NULL DEFAULT 0,
+                pests_cleared_at INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (user_id, plot_index),
                 FOREIGN KEY (user_id) REFERENCES players(user_id) ON DELETE CASCADE
             );
@@ -213,14 +216,24 @@ class DataBase:
             );
             """
         )
+        await self._ensure_column("spirit_farm_profiles", "locked_herbs", "TEXT NOT NULL DEFAULT '[]'")
+        await self._ensure_column("spirit_farm_plots", "is_withered", "INTEGER NOT NULL DEFAULT 0")
+        await self._ensure_column("spirit_farm_plots", "pests_cleared_at", "INTEGER NOT NULL DEFAULT 0")
         await conn.execute(
-            "INSERT OR IGNORE INTO db_meta (key, value) VALUES ('schema_version', ?)",
+            "INSERT OR REPLACE INTO db_meta (key, value) VALUES ('schema_version', ?)",
             (str(SCHEMA_VERSION),),
         )
         await conn.execute(
             "INSERT OR IGNORE INTO db_meta (key, value) VALUES ('plugin', 'astrbot_plugin_cultivation')"
         )
         await conn.commit()
+
+    async def _ensure_column(self, table: str, column: str, ddl: str) -> None:
+        conn = self._require_conn()
+        async with conn.execute(f"PRAGMA table_info({table})") as cur:
+            cols = {row["name"] for row in await cur.fetchall()}
+        if column not in cols:
+            await conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
     # ==================== Player CRUD ====================
 
@@ -625,6 +638,10 @@ class DataBase:
             )
             await self._maybe_commit()
             return SpiritFarmProfile(user_id=str(user_id), unlocked_plots=initial_plots, soil_level=1)
+        try:
+            locked = json.loads(row["locked_herbs"] or "[]")
+        except (KeyError, json.JSONDecodeError):
+            locked = []
         return SpiritFarmProfile(
             user_id=row["user_id"],
             unlocked_plots=int(row["unlocked_plots"]),
@@ -632,6 +649,7 @@ class DataBase:
             steal_success_count=int(row["steal_success_count"]),
             steal_fail_count=int(row["steal_fail_count"]),
             water_help_count=int(row["water_help_count"]),
+            locked_herbs=locked if isinstance(locked, list) else [],
         )
 
     async def update_farm_profile(self, profile: SpiritFarmProfile) -> None:
@@ -640,14 +658,15 @@ class DataBase:
             """
             INSERT INTO spirit_farm_profiles (
                 user_id, unlocked_plots, soil_level,
-                steal_success_count, steal_fail_count, water_help_count
-            ) VALUES (?, ?, ?, ?, ?, ?)
+                steal_success_count, steal_fail_count, water_help_count, locked_herbs
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(user_id) DO UPDATE SET
                 unlocked_plots = excluded.unlocked_plots,
                 soil_level = excluded.soil_level,
                 steal_success_count = excluded.steal_success_count,
                 steal_fail_count = excluded.steal_fail_count,
-                water_help_count = excluded.water_help_count
+                water_help_count = excluded.water_help_count,
+                locked_herbs = excluded.locked_herbs
             """,
             (
                 profile.user_id,
@@ -656,6 +675,7 @@ class DataBase:
                 profile.steal_success_count,
                 profile.steal_fail_count,
                 profile.water_help_count,
+                json.dumps(profile.locked_herbs, ensure_ascii=False),
             ),
         )
         await self._maybe_commit()
@@ -689,6 +709,8 @@ class DataBase:
                         stolen_by=stolen_by if isinstance(stolen_by, list) else [],
                         watered_by=watered_by if isinstance(watered_by, list) else [],
                         water_count=int(r["water_count"]),
+                        is_withered=bool(r["is_withered"]),
+                        pests_cleared_at=int(r["pests_cleared_at"]),
                     )
                 )
             return result
@@ -699,8 +721,9 @@ class DataBase:
             """
             INSERT INTO spirit_farm_plots (
                 user_id, plot_index, seed_id, plant_time, mature_time,
-                base_yield, stolen_count, stolen_by, watered_by, water_count
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                base_yield, stolen_count, stolen_by, watered_by, water_count,
+                is_withered, pests_cleared_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(user_id, plot_index) DO UPDATE SET
                 seed_id = excluded.seed_id,
                 plant_time = excluded.plant_time,
@@ -709,7 +732,9 @@ class DataBase:
                 stolen_count = excluded.stolen_count,
                 stolen_by = excluded.stolen_by,
                 watered_by = excluded.watered_by,
-                water_count = excluded.water_count
+                water_count = excluded.water_count,
+                is_withered = excluded.is_withered,
+                pests_cleared_at = excluded.pests_cleared_at
             """,
             (
                 plot.user_id,
@@ -722,6 +747,8 @@ class DataBase:
                 json.dumps(plot.stolen_by, ensure_ascii=False),
                 json.dumps(plot.watered_by, ensure_ascii=False),
                 plot.water_count,
+                1 if plot.is_withered else 0,
+                int(plot.pests_cleared_at),
             ),
         )
         await self._maybe_commit()
