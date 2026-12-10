@@ -31,7 +31,7 @@ def format_duration(seconds: int) -> str:
 
 
 def get_command_args(event: Any) -> List[str]:
-    """从消息纯文本中剥离命令头，返回参数列表（跳过纯 @ 文本片段）。"""
+    """从消息纯文本中剥离命令头，返回参数列表（跳过纯 @ 昵称片段）。"""
     text = (event.get_message_str() or "").strip()
     if text.startswith("/"):
         text = text[1:].strip()
@@ -41,8 +41,10 @@ def get_command_args(event: Any) -> List[str]:
     return [p for p in parts[1:] if p and not p.startswith("@")]
 
 
-def extract_target_user_id(event: Any, extra_args: Optional[List[str]] = None) -> Optional[str]:
-    """优先提取 AstrBot At 组件目标（自动过滤机器人自身），其次兼容直接传用户 ID。"""
+def extract_target_user_id(
+    event: Any, extra_args: Optional[List[str]] = None, *, first_arg_only: bool = False
+) -> Optional[str]:
+    """优先提取 AstrBot At 组件目标（过滤机器人自身），其次遍历全部 CQ:at，最后兜底用户 ID。"""
     self_id = str(getattr(event, "get_self_id", lambda: "")() or "")
     try:
         chain = event.get_messages() or []
@@ -56,22 +58,25 @@ def extract_target_user_id(event: Any, extra_args: Optional[List[str]] = None) -
             if qq and qq != "all" and qq != self_id:
                 return qq
 
-    # 兼容原始 CQ 码兜底
+    # 兼容原始 CQ 码兜底：遍历全部匹配，跳过机器人自身
     raw = str(getattr(event, "message_str", "") or "")
-    m = re.search(r"\[CQ:at,qq=(\d+)\]", raw)
-    if m and m.group(1) != self_id:
-        return m.group(1)
+    for m in re.finditer(r"\[CQ:at,qq=(\d+)\]", raw):
+        qq = m.group(1)
+        if qq and qq != self_id:
+            return qq
 
-    # 兼容参数中直接传用户 ID
+    # 兼容参数中直接传用户 ID（过滤 self_id；多参指令如赠予时仅看首位防止把数量误判为 ID）
     candidates = extra_args if extra_args is not None else get_command_args(event)
-    for token in candidates:
+    scan = candidates[:1] if first_arg_only else candidates
+    for token in scan:
         cleaned = token.lstrip("@").strip()
-        if cleaned.isdigit() and len(cleaned) >= 4:
+        if cleaned.isdigit() and len(cleaned) >= 5 and cleaned != self_id:
             return cleaned
     return None
 
 
 def parse_positive_int(text: Optional[str], default: int = 1, max_val: int = 99999) -> int:
+    """容错正整数解析（适用于页码等只读展示参数）。"""
     if text is None:
         return default
     s = str(text).strip()
@@ -84,3 +89,21 @@ def parse_positive_int(text: Optional[str], default: int = 1, max_val: int = 999
     if v < 1:
         return default
     return min(v, max_val)
+
+
+def parse_strict_positive_int(
+    text: Optional[str], *, default: Optional[int] = 1, max_val: int = 99999
+) -> Optional[int]:
+    """严格正整数解析（适用于购买/出售/丢弃/赠予/服丹/炼丹等变更资产的操作）：
+    未传参返回 default；传入 0、负数、非数字或超上限时返回 None 交由上层明确报错，绝不静默当 1 处理。
+    """
+    if text is None or not str(text).strip():
+        return default
+    s = str(text).strip()
+    try:
+        v = int(s)
+    except ValueError:
+        return None
+    if v < 1 or v > max_val:
+        return None
+    return v

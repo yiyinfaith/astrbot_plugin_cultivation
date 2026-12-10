@@ -57,6 +57,27 @@ def _load_mini_logo(size: int = 62) -> Image.Image | None:
     return out
 
 
+def _compact_num(val: int) -> str:
+    n = int(val or 0)
+    if n >= 100_000_000:
+        return f"{n / 100_000_000:.1f}亿"
+    if n >= 100_000:
+        return f"{n / 10_000:.1f}万"
+    return f"{n:,}"
+
+
+def _truncate_text(draw: ImageDraw.ImageDraw, text: str, font: Any, max_px: int) -> str:
+    try:
+        if draw.textlength(text, font=font) <= max_px:
+            return text
+        out = text
+        while len(out) > 1 and draw.textlength(out + "…", font=font) > max_px:
+            out = out[:-1]
+        return out + "…"
+    except Exception:
+        return text[:10]
+
+
 def _short_time(sec: int) -> str:
     sec = max(0, int(sec))
     if sec >= 3600:
@@ -375,9 +396,11 @@ def render_farm_image(snapshot: Dict[str, Any]) -> Image.Image:
         overlay.paste(mini_logo, (card_x0 + 16, card_y0 + 24), mini_logo)
 
     info_x = card_x0 + 98
-    uname = str(snapshot.get("user_name", "修士"))[:10]
+    max_info_w = card_x1 - info_x - 14
+    uname = str(snapshot.get("user_name", "修士"))
+    title_str = _truncate_text(draw, f"{uname}的药园", font_name, max_info_w)
     lv_name = str(snapshot.get("level_name", "炼气一层"))
-    draw.text((info_x, card_y0 + 20), f"{uname}的药园", fill=(54, 38, 22, 255), font=font_name)
+    draw.text((info_x, card_y0 + 20), title_str, fill=(54, 38, 22, 255), font=font_name)
 
     # 境界与灵土胶囊
     soil_name = str(snapshot.get("soil_name", "凡土"))
@@ -403,8 +426,13 @@ def render_farm_image(snapshot: Dict[str, Any]) -> Image.Image:
         anchor="mm",
     )
 
-    # 灵石与偷菜战绩
-    gold_txt = f"灵石 {int(snapshot.get('gold', 0)):,}   偷菜 {snapshot.get('steal_success_count', 0)}   浇水 {snapshot.get('water_help_count', 0)}"
+    # 灵石与偷菜战绩（大额数字自动紧凑显示防溢出）
+    gold_txt = _truncate_text(
+        draw,
+        f"灵石 {_compact_num(int(snapshot.get('gold', 0)))}  偷菜 {snapshot.get('steal_success_count', 0)}  浇水 {snapshot.get('water_help_count', 0)}",
+        font_small,
+        max_info_w,
+    )
     draw.text((info_x, card_y0 + 86), gold_txt, fill=(102, 74, 42, 255), font=font_small)
 
     # 3. 底部居中状态与快捷指令横幅

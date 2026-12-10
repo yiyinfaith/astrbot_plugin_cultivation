@@ -33,7 +33,10 @@ def load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
         try:
             _FONT_CACHE[size] = ImageFont.truetype(str(FONT_PATH), size)
         except OSError:
-            _FONT_CACHE[size] = ImageFont.load_default()
+            try:
+                _FONT_CACHE[size] = ImageFont.load_default(size=size)
+            except TypeError:
+                _FONT_CACHE[size] = ImageFont.load_default()
     return _FONT_CACHE[size]
 
 

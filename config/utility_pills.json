@@ -1862,7 +1862,7 @@
     },
     {
         "id": "util_142",
-        "name": "混元血容丹",
+        "name": "太古混元血容丹",
         "description": "永久增加最大气血+300000（混元先天级体修专用）",
         "rank": "混元先天",
         "subtype": "permanent_attribute",

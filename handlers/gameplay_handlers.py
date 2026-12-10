@@ -9,7 +9,11 @@ from astrbot.api.message_components import Image as MessageImage
 from astrbot.api.message_components import Plain
 
 from ..draw import render_farm_image_bytes
-from ..utils.common import extract_target_user_id, get_command_args, parse_positive_int
+from ..utils.common import (
+    extract_target_user_id,
+    get_command_args,
+    parse_strict_positive_int,
+)
 
 if TYPE_CHECKING:
     from ..main import CultivationPlugin
@@ -120,7 +124,10 @@ class GameplayHandlers:
         if not args:
             yield event.plain_result("用法：修仙买种子 <种子名或灵草名> [数量]")
             return
-        cnt = parse_positive_int(args[1] if len(args) > 1 else None, default=1, max_val=999)
+        cnt = parse_strict_positive_int(args[1] if len(args) > 1 else None, default=1, max_val=999)
+        if cnt is None:
+            yield event.plain_result("购买数量必须为 1~999 之间的正整数。")
+            return
         _, msg = await self.p.farm_mgr.buy_seed(uid, args[0], cnt)
         yield event.plain_result(msg)
 
@@ -130,7 +137,10 @@ class GameplayHandlers:
         if not args:
             yield event.plain_result("用法：修仙种植 <种子名或灵草名> [数量]（不填数量则自动种满空地）")
             return
-        cnt = parse_positive_int(args[1], default=1, max_val=9) if len(args) > 1 else None
+        cnt = parse_strict_positive_int(args[1], default=None, max_val=9) if len(args) > 1 else None
+        if len(args) > 1 and cnt is None:
+            yield event.plain_result("种植数量必须为 1~9 之间的正整数。")
+            return
         ok, msg = await self.p.farm_mgr.plant_seed(uid, args[0], cnt)
         async for r in self._reply_with_farm_image(event, msg, uid if ok else None):
             yield r
@@ -218,7 +228,10 @@ class GameplayHandlers:
         if not args:
             yield event.plain_result("用法：修仙服用灵草 <灵草名> [数量]")
             return
-        cnt = parse_positive_int(args[1] if len(args) > 1 else None, default=1, max_val=999)
+        cnt = parse_strict_positive_int(args[1] if len(args) > 1 else None, default=1, max_val=999)
+        if cnt is None:
+            yield event.plain_result("服用数量必须为 1~999 之间的正整数。")
+            return
         _, msg = await self.p.farm_mgr.eat_herb(uid, args[0], cnt)
         yield event.plain_result(msg)
 
@@ -228,7 +241,10 @@ class GameplayHandlers:
         if not args:
             yield event.plain_result("用法：修仙出售灵草 <灵草名|全部> [数量]")
             return
-        cnt = parse_positive_int(args[1], default=1, max_val=9999) if len(args) > 1 else None
+        cnt = parse_strict_positive_int(args[1], default=None, max_val=9999) if len(args) > 1 else None
+        if len(args) > 1 and cnt is None:
+            yield event.plain_result("出售数量必须为 1~9999 之间的正整数。")
+            return
         _, msg = await self.p.farm_mgr.sell_herb(uid, args[0], cnt)
         yield event.plain_result(msg)
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import json
 import time
 from contextlib import asynccontextmanager
@@ -16,15 +17,30 @@ from ..models import Player, SpiritFarmPlot, SpiritFarmProfile, UserCd, UserStat
 
 SCHEMA_VERSION = 2
 
+# 协程隔离的事务重入深度映射（按 DataBase 实例 id 隔离），彻底杜绝跨协程绕锁
+_TX_DEPTH_VAR: contextvars.ContextVar[Dict[int, int]] = contextvars.ContextVar(
+    "cultivation_tx_depth", default={}
+)
+
 
 class DataBase:
-    """修仙插件统一数据库管理器，根除嵌套提交与 TOCTOU 并发问题。"""
+    """修仙插件统一数据库管理器，基于 ContextVar 实现协程级可重入原子事务。"""
 
     def __init__(self, db_path: str | Path):
         self.db_path = Path(db_path)
         self.conn: Optional[aiosqlite.Connection] = None
         self._write_lock = asyncio.Lock()
-        self._tx_depth = 0
+
+    def _get_tx_depth(self) -> int:
+        return _TX_DEPTH_VAR.get().get(id(self), 0)
+
+    def _set_tx_depth(self, depth: int) -> contextvars.Token:
+        mapping = dict(_TX_DEPTH_VAR.get())
+        if depth <= 0:
+            mapping.pop(id(self), None)
+        else:
+            mapping[id(self)] = depth
+        return _TX_DEPTH_VAR.set(mapping)
 
     async def connect(self) -> None:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -47,30 +63,34 @@ class DataBase:
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[aiosqlite.Connection]:
-        """可重入异步原子事务上下文：最外层负责 BEGIN IMMEDIATE / COMMIT / ROLLBACK。"""
+        """协程隔离的可重入异步原子事务上下文：最外层负责加锁、BEGIN IMMEDIATE、COMMIT/ROLLBACK。"""
         conn = self._require_conn()
-        if self._tx_depth > 0:
-            self._tx_depth += 1
+        depth = self._get_tx_depth()
+        if depth > 0:
+            tok = self._set_tx_depth(depth + 1)
             try:
                 yield conn
             finally:
-                self._tx_depth -= 1
+                _TX_DEPTH_VAR.reset(tok)
             return
 
         async with self._write_lock:
-            self._tx_depth = 1
             await conn.execute("BEGIN IMMEDIATE")
+            tok = self._set_tx_depth(1)
             try:
                 yield conn
                 await conn.commit()
             except Exception:
-                await conn.rollback()
+                try:
+                    await conn.rollback()
+                except Exception:
+                    pass
                 raise
             finally:
-                self._tx_depth = 0
+                _TX_DEPTH_VAR.reset(tok)
 
     async def _maybe_commit(self) -> None:
-        if self._tx_depth == 0:
+        if self._get_tx_depth() == 0:
             await self._require_conn().commit()
 
     async def _init_schema(self) -> None:
@@ -753,6 +773,14 @@ class DataBase:
         )
         await self._maybe_commit()
 
+    async def delete_farm_plots_above(self, user_id: str, max_plot_index: int) -> None:
+        conn = self._require_conn()
+        await conn.execute(
+            "DELETE FROM spirit_farm_plots WHERE user_id = ? AND plot_index > ?",
+            (str(user_id), int(max_plot_index)),
+        )
+        await self._maybe_commit()
+
     async def delete_farm_plot(self, user_id: str, plot_index: int) -> None:
         conn = self._require_conn()
         await conn.execute(
@@ -797,8 +825,8 @@ class DataBase:
                    COALESCE(fp.steal_success_count, 0) AS steal_success_count,
                    COALESCE(fp.steal_fail_count, 0) AS steal_fail_count,
                    COALESCE(fp.water_help_count, 0) AS water_help_count,
-                   (SELECT COUNT(*) FROM spirit_farm_plots pl WHERE pl.user_id = p.user_id AND pl.seed_id != '') AS planted_count,
-                   (SELECT COUNT(*) FROM spirit_farm_plots pl WHERE pl.user_id = p.user_id AND pl.seed_id != '' AND pl.mature_time <= ?) AS mature_count
+                   (SELECT COUNT(*) FROM spirit_farm_plots pl WHERE pl.user_id = p.user_id AND pl.seed_id != '' AND pl.is_withered = 0 AND pl.plot_index <= COALESCE(fp.unlocked_plots, 2)) AS planted_count,
+                   (SELECT COUNT(*) FROM spirit_farm_plots pl WHERE pl.user_id = p.user_id AND pl.seed_id != '' AND pl.is_withered = 0 AND pl.plot_index <= COALESCE(fp.unlocked_plots, 2) AND pl.mature_time <= ?) AS mature_count
             FROM players p
             LEFT JOIN spirit_farm_profiles fp ON fp.user_id = p.user_id
             ORDER BY fp.soil_level DESC, fp.unlocked_plots DESC, p.level_index DESC

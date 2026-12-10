@@ -73,10 +73,17 @@ class StorageRingManager:
         if not self.has_item(player, ring_name, 1):
             return False, f"储物戒中未找到「{ring_name}」，可前往百宝阁购置。"
         new_cap = int(target_ring.get("capacity", 20))
-        used = self.get_used_slots(player)
-        if used - 1 > new_cap:
-            return False, f"当前物品占格({used})超出新储物戒容量({new_cap})，无法更换。"
+        items = player.get_storage_ring_items()
+        used = len(items)
         old_ring = player.storage_ring
+        # 精确预演换戒后的实际占格数（新戒堆叠>1不减格，旧戒非基础且当前不在背包则+1格）
+        delta_slots = 0
+        if items.get(ring_name, 0) == 1:
+            delta_slots -= 1
+        if old_ring and old_ring != "基础储物戒" and old_ring not in items:
+            delta_slots += 1
+        if used + delta_slots > new_cap:
+            return False, f"换戒后预计占格({used + delta_slots})超出新储物戒容量({new_cap})，请先清理部分物品。"
         self.remove_item(player, ring_name, 1)
         player.storage_ring = ring_name
         if old_ring and old_ring != "基础储物戒":

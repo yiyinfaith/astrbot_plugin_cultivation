@@ -382,7 +382,12 @@ class SpiritFarmManager:
             now = int(time.time())
 
             mature_plots = [
-                p for p in plots if p.seed_id and not p.is_withered and now >= p.mature_time
+                p
+                for p in plots
+                if p.plot_index <= profile.unlocked_plots
+                and p.seed_id
+                and not p.is_withered
+                and now >= p.mature_time
             ]
             if not mature_plots:
                 growing = [p for p in plots if p.seed_id and not p.is_withered and now < p.mature_time]
@@ -483,11 +488,14 @@ class SpiritFarmManager:
             if not owner:
                 return False, "对方尚未入道，没有随身药园。"
 
+            owner_profile = await self.db.get_or_create_farm_profile(owner_id, self.initial_plots)
             plots = await self.db.get_farm_plots(owner_id)
             now = int(time.time())
             total_bugs = 0
             affected_plots = 0
             for p in plots:
+                if p.plot_index > owner_profile.unlocked_plots:
+                    continue
                 cnt = self.compute_pest_count(p, now)
                 if cnt > 0:
                     total_bugs += cnt
@@ -595,6 +603,7 @@ class SpiritFarmManager:
             if not target:
                 return False, "对方尚未入道，没有随身药园。"
 
+            target_profile = await self.db.get_or_create_farm_profile(target_id, self.initial_plots)
             plots = await self.db.get_farm_plots(target_id)
             now = int(time.time())
             max_water = int(self.cfg.get("max_water_per_plot", 3))
@@ -603,6 +612,8 @@ class SpiritFarmManager:
             watered_plots = 0
             total_reduced_sec = 0
             for plot in plots:
+                if plot.plot_index > target_profile.unlocked_plots:
+                    continue
                 if not plot.seed_id or plot.is_withered or now >= plot.mature_time:
                     continue
                 if str(actor_id) in plot.watered_by or plot.water_count >= max_water:
@@ -659,6 +670,7 @@ class SpiritFarmManager:
             if steal_used >= self.settings.farm_daily_steal_limit:
                 return False, f"今日顺手牵羊次数已用尽（{steal_used}/{self.settings.farm_daily_steal_limit}），明日再来踩点吧！"
 
+            target_profile = await self.db.get_or_create_farm_profile(target_id, self.initial_plots)
             plots = await self.db.get_farm_plots(target_id)
             now = int(time.time())
             min_keep = int(self.cfg.get("steal_min_keep", 1))
@@ -666,6 +678,8 @@ class SpiritFarmManager:
 
             candidates: List[SpiritFarmPlot] = []
             for p in plots:
+                if p.plot_index > target_profile.unlocked_plots:
+                    continue
                 if not p.seed_id or p.is_withered or now < p.mature_time:
                     continue
                 if str(thief_id) in p.stolen_by:
@@ -769,9 +783,13 @@ class SpiritFarmManager:
             bonus_note = ""
             if bonus_each > 0:
                 old_rate = player.level_up_rate
-                player.level_up_rate = min(30, player.level_up_rate + bonus_each * count)
-                added = player.level_up_rate - old_rate
-                bonus_note = f"\n✨ 稀有灵草精华护体：下次突破成功率 +{added}%（当前灵草破境加成 {player.level_up_rate}%/上限30%）"
+                new_rate = max(old_rate, min(45, old_rate + bonus_each * count))
+                player.level_up_rate = new_rate
+                added = new_rate - old_rate
+                if added > 0:
+                    bonus_note = f"\n✨ 稀有灵草精华护体：下次突破成功率 +{added}%（当前总破境保底 {player.level_up_rate}%/上限45%）"
+                else:
+                    bonus_note = f"\n✨ 破境保底已达上限（{player.level_up_rate}%/45%），本次仅吸收修为。"
 
             await self.db.update_player(player)
             return (

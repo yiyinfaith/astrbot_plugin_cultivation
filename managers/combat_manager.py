@@ -135,22 +135,25 @@ class CombatManager:
             winner, logs = self._simulate(f1, f2)
             win_p, lose_p = (p1, p2) if winner == 1 else (p2, p1)
 
-            # 决斗战利品：每日最多领奖 5 次防小号互刷，超限仍可切磋比武
+            # 决斗战利品：按胜者统计每日最多领奖 5 次，杜绝多小号挑衅送死刷大号
             day = today_str()
-            used = await self.db.get_daily_counter(user_id, "duel_reward", day)
+            used = await self.db.get_daily_counter(win_p.user_id, "duel_reward", day)
             if used < self.DAILY_DUEL_REWARD_LIMIT:
                 loot = min(500, int(lose_p.gold * 0.05))
                 lose_p.gold = max(0, lose_p.gold - loot)
                 win_p.gold += loot
                 exp_bonus = 120 + lose_p.level_index * 30
                 win_p.experience += exp_bonus
-                await self.db.increment_daily_counter(user_id, "duel_reward", day, 1)
-                reward_line = f"🏆 【{win_p.user_name}】大获全胜！夺得战利品 {loot:,} 灵石、修为 +{exp_bonus:,}（今日决斗领奖 {used + 1}/{self.DAILY_DUEL_REWARD_LIMIT}）"
+                await self.db.increment_daily_counter(win_p.user_id, "duel_reward", day, 1)
+                reward_line = f"🏆 【{win_p.user_name}】大获全胜！夺得战利品 {loot:,} 灵石、修为 +{exp_bonus:,}（胜者今日决斗领奖 {used + 1}/{self.DAILY_DUEL_REWARD_LIMIT}）"
             else:
-                reward_line = f"🏆 【{win_p.user_name}】大获全胜！（今日决斗领奖次数已满 {self.DAILY_DUEL_REWARD_LIMIT} 次，本场不计战利品）"
+                reward_line = f"🏆 【{win_p.user_name}】大获全胜！（胜者今日决斗领奖次数已满 {self.DAILY_DUEL_REWARD_LIMIT} 次，本场不计战利品）"
 
-            lose_p.spiritual_qi = max(int(lose_p.max_spiritual_qi * 0.3), int(lose_p.spiritual_qi * 0.7))
-            lose_p.blood_qi = max(int(lose_p.max_blood_qi * 0.3), int(lose_p.blood_qi * 0.7))
+            # 残血时绝不反向回血
+            sq_floor = int(lose_p.max_spiritual_qi * 0.3)
+            bq_floor = int(lose_p.max_blood_qi * 0.3)
+            lose_p.spiritual_qi = min(lose_p.spiritual_qi, max(sq_floor, int(lose_p.spiritual_qi * 0.7)))
+            lose_p.blood_qi = min(lose_p.blood_qi, max(bq_floor, int(lose_p.blood_qi * 0.7)))
 
             await self.db.update_player(win_p)
             await self.db.update_player(lose_p)

@@ -3,6 +3,7 @@ from .common import (
     format_duration,
     get_command_args,
     parse_positive_int,
+    parse_strict_positive_int,
     today_str,
 )
 
@@ -11,5 +12,6 @@ __all__ = [
     "format_duration",
     "get_command_args",
     "parse_positive_int",
+    "parse_strict_positive_int",
     "today_str",
 ]

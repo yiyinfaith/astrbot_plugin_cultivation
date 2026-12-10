@@ -41,13 +41,16 @@ def _blank(v: Any) -> bool:
     return v is None or (isinstance(v, str) and v.strip() == "")
 
 
+MAX_SAFE_INT = 10 ** 14
+
+
 def _int(
     value: Any,
     label: str,
     *,
     default: Any = ...,
     minimum: Optional[int] = None,
-    maximum: Optional[int] = None,
+    maximum: Optional[int] = MAX_SAFE_INT,
 ) -> int:
     if _blank(value):
         if default is not ...:
@@ -66,7 +69,15 @@ def _int(
         raise ApiError(f"{label}不能小于 {minimum}")
     if maximum is not None and iv > maximum:
         raise ApiError(f"{label}不能大于 {maximum}")
+    if iv < -MAX_SAFE_INT or iv > MAX_SAFE_INT:
+        raise ApiError(f"{label}超出安全整数范围")
     return iv
+
+
+def _bool(value: Any) -> bool:
+    if isinstance(value, str):
+        return value.strip().lower() in ("1", "true", "on", "yes")
+    return bool(value)
 
 
 def _text(value: Any, label: str = "", *, required: bool = False, max_len: int = 200) -> str:
@@ -137,6 +148,8 @@ class CultivationAdminAPI:
             if not isinstance(body, dict):
                 return error_response("请求体必须是 JSON 对象")
             try:
+                if self.p.db.conn is None:
+                    await self.p.db.connect()
                 ctx = self.p.db.transaction() if method == "POST" else _noop_async_ctx()
                 async with ctx:
                     result = await self.call(fn, query, body)
@@ -197,17 +210,18 @@ class CultivationAdminAPI:
         now = int(time.time())
         refresh_interval = self.p.settings.shop_refresh_hours * 3600
         shops = []
-        for sid, label in PAVILIONS.items():
-            ts, items = await self.p.shop_mgr.get_or_refresh_pavilion(sid)
-            shops.append(
-                {
-                    "shop_id": sid,
-                    "name": label,
-                    "item_count": len(items),
-                    "total_stock": sum(int(x.get("stock", 0)) for x in items),
-                    "next_refresh_in": max(0, ts + refresh_interval - now),
-                }
-            )
+        async with self.p.db.transaction():
+            for sid, label in PAVILIONS.items():
+                ts, items = await self.p.shop_mgr.get_or_refresh_pavilion(sid)
+                shops.append(
+                    {
+                        "shop_id": sid,
+                        "name": label,
+                        "item_count": len(items),
+                        "total_stock": sum(int(x.get("stock", 0)) for x in items),
+                        "next_refresh_in": max(0, ts + refresh_interval - now),
+                    }
+                )
 
         top_level = await self.p.ranking_mgr.get_ranking("境界", 5)
         top_steal = await self.p.ranking_mgr.get_ranking("偷菜", 5)
@@ -269,7 +283,8 @@ class CultivationAdminAPI:
         if not pl:
             raise ApiError(f"修士 {uid} 不存在", 404)
         cd = await self.p.db.get_user_cd(uid)
-        profile = await self.p.db.get_or_create_farm_profile(uid, self.p.farm_mgr.initial_plots)
+        async with self.p.db.transaction():
+            profile = await self.p.db.get_or_create_farm_profile(uid, self.p.farm_mgr.initial_plots)
         eq = self.p.equipment_mgr.get_equipped_items(pl)
         mults = self.p.pill_mgr.get_active_multipliers(pl)
         return {
@@ -286,6 +301,8 @@ class CultivationAdminAPI:
         if await self.p.db.get_player(uid):
             raise ApiError(f"用户 ID「{uid}」已存在")
         name = _text(body.get("user_name"), "道号", required=True, max_len=32)
+        if await self.p.db.get_player_by_name(name):
+            raise ApiError(f"道号「{name}」已被占用")
         ctype = _text(body.get("cultivation_type")) or "灵修"
         if ctype not in ("灵修", "体修"):
             raise ApiError("修炼路线仅支持 灵修 或 体修")
@@ -311,7 +328,11 @@ class CultivationAdminAPI:
             raise ApiError(f"修士 {uid} 不存在", 404)
 
         if "user_name" in body and not _blank(body["user_name"]):
-            pl.user_name = _text(body["user_name"], "道号", required=True, max_len=32)
+            new_name = _text(body["user_name"], "道号", required=True, max_len=32)
+            dup = await self.p.db.get_player_by_name(new_name)
+            if dup and dup.user_id != uid:
+                raise ApiError(f"道号「{new_name}」已被其他修士占用")
+            pl.user_name = new_name
         if "cultivation_type" in body and body["cultivation_type"] in ("灵修", "体修"):
             pl.cultivation_type = body["cultivation_type"]
         if "spiritual_root" in body and not _blank(body["spiritual_root"]):
@@ -326,10 +347,10 @@ class CultivationAdminAPI:
         if "lifespan" in body:
             pl.lifespan = _int(body["lifespan"], "寿元", minimum=1, maximum=999999)
         if "level_up_rate" in body:
-            pl.level_up_rate = _int(body["level_up_rate"], "破境加成", minimum=0, maximum=100)
+            pl.level_up_rate = _int(body["level_up_rate"], "破境保底", minimum=0, maximum=45)
         if "has_resurrection_pill" in body:
-            pl.has_resurrection_pill = bool(body["has_resurrection_pill"])
-        if body.get("reset_state"):
+            pl.has_resurrection_pill = _bool(body["has_resurrection_pill"])
+        if _bool(body.get("reset_state")):
             pl.state = "空闲"
             pl.cultivation_start_time = 0
             await self.p.db.clear_user_cd(uid)
@@ -439,17 +460,18 @@ class CultivationAdminAPI:
         now = int(time.time())
         interval = self.p.settings.shop_refresh_hours * 3600
         result = []
-        for sid, label in PAVILIONS.items():
-            ts, items = await self.p.shop_mgr.get_or_refresh_pavilion(sid)
-            result.append(
-                {
-                    "shop_id": sid,
-                    "name": label,
-                    "last_refresh_time": ts,
-                    "next_refresh_in": max(0, ts + interval - now),
-                    "items": items,
-                }
-            )
+        async with self.p.db.transaction():
+            for sid, label in PAVILIONS.items():
+                ts, items = await self.p.shop_mgr.get_or_refresh_pavilion(sid)
+                result.append(
+                    {
+                        "shop_id": sid,
+                        "name": label,
+                        "last_refresh_time": ts,
+                        "next_refresh_in": max(0, ts + interval - now),
+                        "items": items,
+                    }
+                )
         return {"pavilions": result}
 
     async def shop_refresh(self, _query: dict, body: dict) -> dict:
@@ -488,7 +510,9 @@ class CultivationAdminAPI:
                 updated = True
                 break
         if not updated:
-            info = self.p.config_manager.get_item_by_name(item_name) or {}
+            info = self.p.config_manager.get_item_by_name(item_name)
+            if not info:
+                raise ApiError(f"图鉴中不存在「{item_name}」，无法上架未定义的物品")
             items.append(
                 {
                     "name": item_name,
@@ -524,7 +548,8 @@ class CultivationAdminAPI:
         pl = await self.p.db.get_player(uid)
         if not pl:
             raise ApiError(f"修士 {uid} 不存在", 404)
-        profile = await self.p.db.get_or_create_farm_profile(uid, self.p.farm_mgr.initial_plots)
+        async with self.p.db.transaction():
+            profile = await self.p.db.get_or_create_farm_profile(uid, self.p.farm_mgr.initial_plots)
         plots = await self.p.db.get_farm_plots(uid)
         now = int(time.time())
         plot_rows = []
@@ -563,16 +588,22 @@ class CultivationAdminAPI:
             profile.unlocked_plots = _int(
                 body["unlocked_plots"], "已开垦地块数", minimum=1, maximum=self.p.farm_mgr.max_plots
             )
+            await self.p.db.delete_farm_plots_above(uid, profile.unlocked_plots)
         if "soil_level" in body:
             profile.soil_level = _int(body["soil_level"], "灵土等级", minimum=1, maximum=4)
         await self.p.db.update_farm_profile(profile)
 
         ripened = 0
-        if body.get("mature_now"):
+        if _bool(body.get("mature_now")):
             now = int(time.time())
             plots = await self.p.db.get_farm_plots(uid)
             for plot in plots:
-                if plot.seed_id and plot.mature_time > now:
+                if (
+                    plot.plot_index <= profile.unlocked_plots
+                    and plot.seed_id
+                    and not plot.is_withered
+                    and plot.mature_time > now
+                ):
                     plot.mature_time = now - 1
                     await self.p.db.save_farm_plot(plot)
                     ripened += 1

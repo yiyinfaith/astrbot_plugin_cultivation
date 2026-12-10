@@ -171,6 +171,11 @@ function enhanceSelects(root = document) {
 
 document.addEventListener('click', closeSelectMenu);
 window.addEventListener('resize', closeSelectMenu);
+window.addEventListener('scroll', e => {
+  if (openSelectMenu && e.target !== openSelectMenu.menu && !openSelectMenu.menu.contains(e.target)) {
+    closeSelectMenu();
+  }
+}, true);
 
 /* ==================== 弹窗与二次确认 ==================== */
 function closeModal() {
@@ -255,9 +260,16 @@ async function loadCurrentView() {
     case 'overview':
       state.data.overview = await get('overview');
       break;
-    case 'players':
-      state.data.players = await get('players', state.playersQuery);
+    case 'players': {
+      let res = await get('players', state.playersQuery);
+      const maxPage = Math.max(1, Math.ceil((res.total || 0) / (res.page_size || 15)));
+      if (state.playersQuery.page > maxPage) {
+        state.playersQuery.page = maxPage;
+        res = await get('players', state.playersQuery);
+      }
+      state.data.players = res;
       break;
+    }
     case 'shop':
       state.data.shop = await get('shop');
       break;
@@ -690,10 +702,10 @@ function renderCatalog() {
         <table class="table">
           ${state.catalogTab === 'recipes' ? `
             <thead><tr><th>编号</th><th>成丹</th><th>境界要求</th><th class="num">基础成功率</th><th>消耗材料</th></tr></thead>
-            <tbody>${cat.items.map(r => `<tr><td>#${r.id}</td><td><strong>${esc(r.name)}</strong></td><td>${esc(r.level_name)}</td><td class="num">${r.success_rate}%</td><td>${esc(r.materials)}</td></tr>`).join('')}</tbody>
+            <tbody>${cat.items.map(r => `<tr><td>#${r.id}</td><td><strong>${esc(r.name)}</strong></td><td>${esc(r.level_name)}</td><td class="num">${r.success_rate}%</td><td>${esc(r.materials)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">无匹配配方</td></tr>'}</tbody>
           ` : state.catalogTab === 'herbs' ? `
             <thead><tr><th>灵草</th><th>种子名</th><th>变异灵草</th><th class="num">种子价</th><th class="num">卖价</th><th class="num">服用修为</th></tr></thead>
-            <tbody>${cat.items.map(h => `<tr><td><strong>${esc(h.name)}</strong></td><td>${esc(h.seed_name)}</td><td>${esc(h.rare_herb_name)}</td><td class="num">${fmtNum(h.seed_price)}</td><td class="num">${fmtNum(h.sell_price)}</td><td class="num">${fmtNum(h.eat_exp)}</td></tr>`).join('')}</tbody>
+            <tbody>${cat.items.map(h => `<tr><td><strong>${esc(h.name)}</strong></td><td>${esc(h.seed_name)}</td><td>${esc(h.rare_herb_name)}</td><td class="num">${fmtNum(h.seed_price)}</td><td class="num">${fmtNum(h.sell_price)}</td><td class="num">${fmtNum(h.eat_exp)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">无匹配灵草</td></tr>'}</tbody>
           ` : `
             <thead><tr><th>名称</th><th>品级 / 类别</th><th class="num">参考价</th><th>描述</th></tr></thead>
             <tbody>${cat.items.map(it => `<tr><td><strong>${esc(it.name)}</strong></td><td><span class="badge">${esc(it.rank || '')}</span> ${esc(it.category || it.type || it.subtype || '')}</td><td class="num">${fmtNum(it.price)}</td><td>${esc(it.description || '')}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">无匹配词条</td></tr>'}</tbody>
@@ -1125,7 +1137,8 @@ async function openEditPlayerDialog(userId) {
   const d = await get('players/detail', { user_id: userId });
   const p = d.player;
   const levels = p.cultivation_type === '体修' ? (state.meta?.levels_body || []) : (state.meta?.levels_spirit || []);
-  const roots = state.meta?.spirit_roots || [p.spiritual_root];
+  const baseRoots = state.meta?.spirit_roots || [p.spiritual_root];
+  const roots = baseRoots.includes(p.spiritual_root) ? baseRoots : [p.spiritual_root, ...baseRoots];
   openDialog({
     title: `编辑修士：${p.user_name}`,
     subtitle: `ID: ${p.user_id} ｜ 战力 ${fmtNum(d.power)}`,
@@ -1138,7 +1151,7 @@ async function openEditPlayerDialog(userId) {
         <div class="field"><label>寿元</label><input type="number" name="lifespan" value="${p.lifespan}" min="1" /></div>
         <div class="field"><label>修为</label><input type="number" name="experience" value="${p.experience}" min="0" /></div>
         <div class="field"><label>灵石</label><input type="number" name="gold" value="${p.gold}" min="0" /></div>
-        <div class="field"><label>灵草破境加成 (%)</label><input type="number" name="level_up_rate" value="${p.level_up_rate}" min="0" max="100" /></div>
+        <div class="field"><label>破境保底加成 (0~45%)</label><input type="number" name="level_up_rate" value="${p.level_up_rate}" min="0" max="45" /></div>
         <div class="field"><label class="check"><input type="checkbox" name="has_resurrection_pill" value="1"${p.has_resurrection_pill ? ' checked' : ''} /><span>拥有回生丹护魂效果</span></label></div>
         <div class="field full"><label class="check"><input type="checkbox" name="reset_state" value="1" /><span>强制重置状态为「空闲」（解除卡死闭关/历练）</span></label></div>
       </div>`,

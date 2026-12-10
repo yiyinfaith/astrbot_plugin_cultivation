@@ -1,4 +1,4 @@
-"""丹药管理器：完整支持破境丹、修为丹及 utility_pills.json 全 14 类功能丹。"""
+"""丹药管理器：完整支持破境丹、修为丹及 utility_pills.json 全 14 类功能丹（含增量语义与副作用）。"""
 
 from __future__ import annotations
 
@@ -8,6 +8,14 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..config_manager import ConfigManager
 from ..models import Player
+
+
+def _delta_to_mult(raw_val: Any) -> float:
+    """将 utility_pills.json 中的增量倍率统一转换为总乘数：
+    例如 0.5 -> 1.5x（+50%），-0.3 -> 0.7x（-30%），1.0 -> 2.0x（+100%）。
+    """
+    delta = float(raw_val)
+    return max(0.1, round(1.0 + delta, 4))
 
 
 class PillManager:
@@ -37,6 +45,8 @@ class PillManager:
         return True, ""
 
     def has_pill(self, player: Player, pill_name: str, count: int = 1) -> bool:
+        if count <= 0:
+            return False
         return player.get_pills_inventory().get(pill_name, 0) >= count
 
     def prune_expired_effects(self, player: Player, now: Optional[int] = None) -> List[Dict[str, Any]]:
@@ -76,6 +86,25 @@ class PillManager:
                 mults["breakthrough_bonus"] += val
         return mults
 
+    def get_cultivation_overlap_multiplier(
+        self, player: Player, start_time: int, end_time: int
+    ) -> float:
+        """按丹药生效区间与闭关区间的真实重叠时间加权计算平均修为倍率，既防出关前 1 秒白嫖，也不浪费中途过期丹药。"""
+        total_sec = max(1, int(end_time) - int(start_time))
+        weighted_bonus = 0.0
+        for eff in player.get_active_pill_effects():
+            if eff.get("type") != "exp_mult":
+                continue
+            mult = max(0.1, float(eff.get("value", 1.0)))
+            exp_at = int(eff.get("expires_at", 0))
+            st_at = int(eff.get("started_at", exp_at - 3600))
+            overlap = max(0, min(end_time, exp_at) - max(start_time, st_at))
+            if overlap > 0:
+                weighted_bonus += (mult - 1.0) * (overlap / total_sec)
+        # 计算完成后再清理过期效果
+        self.prune_expired_effects(player, end_time)
+        return max(0.1, 1.0 + weighted_bonus)
+
     def consume_breakthrough_pill(
         self, player: Player, pill_name: str
     ) -> Tuple[bool, str, float, float]:
@@ -106,19 +135,45 @@ class PillManager:
     def _add_temp_effect(
         self, player: Player, pill_name: str, eff_type: str, value: float, duration_minutes: int
     ) -> None:
-        active = self.prune_expired_effects(player)
+        now = int(time.time())
+        active = self.prune_expired_effects(player, now)
         dur_sec = max(300, int(duration_minutes) * 60)
         active.append(
             {
                 "name": pill_name,
                 "type": eff_type,
                 "value": float(value),
-                "expires_at": int(time.time()) + dur_sec,
+                "started_at": now,
+                "expires_at": now + dur_sec,
             }
         )
         player.set_active_pill_effects(active)
 
+    def _apply_stat_multipliers_from_pill(
+        self, player: Player, pill: Dict[str, Any], dur_min: int
+    ) -> List[str]:
+        """精确读取丹药中实际定义的四项攻防增量倍率，只加有配置的项（含副作用负值）。"""
+        mapping = [
+            ("physical_damage_multiplier", "physical_damage", "物伤"),
+            ("magic_damage_multiplier", "magic_damage", "法伤"),
+            ("physical_defense_multiplier", "physical_defense", "物防"),
+            ("magic_defense_multiplier", "magic_defense", "法防"),
+        ]
+        notes: List[str] = []
+        for pkey, etype, label in mapping:
+            if pkey not in pill or pill[pkey] is None:
+                continue
+            delta = float(pill[pkey])
+            if delta == 0:
+                continue
+            mult = _delta_to_mult(delta)
+            self._add_temp_effect(player, pill["name"], etype, mult, dur_min)
+            notes.append(f"{label}{delta:+.0%}")
+        return notes
+
     def use_pill(self, player: Player, pill_name: str, count: int = 1) -> Tuple[bool, str]:
+        if count <= 0:
+            return False, "服用数量必须为正整数。"
         pill = self.config_manager.get_pill_by_name(pill_name)
         if not pill:
             return False, f"未找到丹药「{pill_name}」。"
@@ -137,14 +192,18 @@ class PillManager:
 
         # 1. 修为丹（支持批量）
         if subtype == "exp" or pill.get("exp_gain"):
+            ok, err = self.remove_pill(player, pill_name, count)
+            if not ok:
+                return False, err
             gain_each = int(pill.get("exp_gain", 500))
             total_gain = gain_each * count
-            self.remove_pill(player, pill_name, count)
             player.experience += total_gain
             return True, f"服下【{pill_name}】x{count}，滚滚药力化作修为 +{total_gain:,}（当前修为：{player.experience:,}）。"
 
-        # 其余功能丹单次服用 1 颗
-        self.remove_pill(player, pill_name, 1)
+        # 其余功能丹每次服用 1 颗，严格检查扣除结果
+        ok, err = self.remove_pill(player, pill_name, 1)
+        if not ok:
+            return False, err
         dur_min = int(pill.get("duration_minutes", pill.get("duration", 60)) or 60)
 
         # 2. 回生护魂丹
@@ -157,12 +216,12 @@ class PillManager:
             player.has_debuff_shield = True
             return True, f"服下【{pill_name}】，神魂稳固，获得一次负面丹药效果免疫护盾！"
 
-        # 4. 瞬时恢复丹（instant_restore）
+        # 4. 瞬时恢复丹（instant_restore：-1 代表瞬回至满，(0,1] 代表比例，>1 代表固定值）
         if subtype == "instant_restore":
             sq_raw = float(pill.get("spiritual_qi_restore", 0) or 0)
             bq_raw = float(pill.get("blood_qi_restore", 0) or 0)
-            sq_add = int(player.max_spiritual_qi * sq_raw) if 0 < sq_raw <= 1 else int(sq_raw)
-            bq_add = int(player.max_blood_qi * bq_raw) if 0 < bq_raw <= 1 else int(bq_raw)
+            sq_add = player.max_spiritual_qi if sq_raw < 0 else (int(player.max_spiritual_qi * sq_raw) if 0 < sq_raw <= 1 else int(sq_raw))
+            bq_add = player.max_blood_qi if bq_raw < 0 else (int(player.max_blood_qi * bq_raw) if 0 < bq_raw <= 1 else int(bq_raw))
             if sq_add == 0 and bq_add == 0:
                 sq_add = int(player.max_spiritual_qi * 0.5)
                 bq_add = int(player.max_blood_qi * 0.5)
@@ -170,26 +229,36 @@ class PillManager:
             player.blood_qi = min(player.max_blood_qi, player.blood_qi + bq_add)
             return True, f"服下【{pill_name}】，灵气恢复至 {player.spiritual_qi}/{player.max_spiritual_qi}，气血恢复至 {player.blood_qi}/{player.max_blood_qi}。"
 
-        # 5. 永久属性丹（permanent_attribute）
+        # 5. 永久属性丹（permanent_attribute，精准兼容 max_spiritual_qi_gain/max_blood_qi_gain 及副作用负值）
         if subtype in ("permanent_attribute", "permanent_buff"):
             gains = player.get_permanent_pill_gains()
             attr_spec = [
-                ("physical_damage_gain", "physical_damage", "物伤"),
-                ("magic_damage_gain", "magic_damage", "法伤"),
-                ("physical_defense_gain", "physical_defense", "物防"),
-                ("magic_defense_gain", "magic_defense", "法防"),
-                ("spiritual_qi_gain", "max_spiritual_qi", "灵气上限"),
-                ("blood_qi_gain", "max_blood_qi", "气血上限"),
-                ("mental_power_gain", "mental_power", "神识"),
-                ("lifespan_gain", "lifespan", "寿元"),
+                ("physical_damage_gain", "physical_damage", "物伤", 1),
+                ("magic_damage_gain", "magic_damage", "法伤", 1),
+                ("physical_defense_gain", "physical_defense", "物防", 1),
+                ("magic_defense_gain", "magic_defense", "法防", 1),
+                ("max_spiritual_qi_gain", "max_spiritual_qi", "灵气上限", 50),
+                ("spiritual_qi_gain", "max_spiritual_qi", "灵气上限", 50),
+                ("max_blood_qi_gain", "max_blood_qi", "气血上限", 50),
+                ("blood_qi_gain", "max_blood_qi", "气血上限", 50),
+                ("mental_power_gain", "mental_power", "神识", 10),
+                ("lifespan_gain", "lifespan", "寿元", 10),
             ]
             notes: List[str] = []
-            for pkey, attr, label in attr_spec:
+            for pkey, attr, label, floor_val in attr_spec:
                 val = int(pill.get(pkey, 0) or 0)
-                if val > 0:
-                    setattr(player, attr, getattr(player, attr) + val)
-                    gains[attr] = int(gains.get(attr, 0)) + val
-                    notes.append(f"{label}+{val}")
+                if val == 0:
+                    continue
+                cur = int(getattr(player, attr))
+                nxt = max(floor_val, cur + val)
+                actual = nxt - cur
+                setattr(player, attr, nxt)
+                gains[attr] = int(gains.get(attr, 0)) + actual
+                if attr == "max_spiritual_qi" and actual > 0:
+                    player.spiritual_qi = min(player.max_spiritual_qi, player.spiritual_qi + actual)
+                elif attr == "max_blood_qi" and actual > 0:
+                    player.blood_qi = min(player.max_blood_qi, player.blood_qi + actual)
+                notes.append(f"{label}{actual:+d}")
             if not notes:
                 player.magic_damage += 10
                 player.physical_damage += 10
@@ -229,11 +298,11 @@ class PillManager:
                     pen = -pen
                 self._add_temp_effect(player, pill_name, "breakthrough_bonus", pen, dur_min)
                 return True, f"💀 服下【{pill_name}】，霉运缠身：破境成功率 {pen:.0%}（持续 {dur_min} 分钟）！"
-            pm = float(pill.get("physical_damage_multiplier", 0.8) or 0.8)
-            mm = float(pill.get("magic_damage_multiplier", 0.8) or 0.8)
-            self._add_temp_effect(player, pill_name, "physical_damage", min(0.95, pm), dur_min)
-            self._add_temp_effect(player, pill_name, "magic_damage", min(0.95, mm), dur_min)
-            return True, f"💀 服下【{pill_name}】，经脉滞涩：攻势暂时削弱（持续 {dur_min} 分钟）！"
+            notes = self._apply_stat_multipliers_from_pill(player, pill, dur_min)
+            if not notes:
+                self._add_temp_effect(player, pill_name, "all_attack", 0.8, dur_min)
+                notes = ["攻势-20%"]
+            return True, f"💀 服下【{pill_name}】，经脉滞涩：{'、'.join(notes)}（持续 {dur_min} 分钟）！"
 
         # 9. 随机狂乱丹（chaos_boost）
         if subtype == "chaos_boost":
@@ -246,29 +315,24 @@ class PillManager:
             self._add_temp_effect(player, pill_name, "all_defense", 0.75, dur_min)
             return True, f"🎲 服下【{pill_name}】，药力失控！防御下降 25%（持续 {dur_min} 分钟）！"
 
-        # 10. 修炼加速丹（cultivation_boost）
+        # 10. 修炼加速丹（cultivation_boost：cultivation_multiplier 为增量，0.5 -> 1.5x）
         if subtype == "cultivation_boost":
-            mult = float(pill.get("cultivation_multiplier", 1.3) or 1.3)
+            delta = float(pill.get("cultivation_multiplier", 0.3) or 0.3)
+            mult = _delta_to_mult(delta)
             self._add_temp_effect(player, pill_name, "exp_mult", mult, dur_min)
-            return True, f"✨ 服下【{pill_name}】，闭关修炼速度变为 {mult:.2f}x（持续 {dur_min} 分钟）！"
+            return True, f"✨ 服下【{pill_name}】，闭关修炼速度变为 {mult:.2f}x（{delta:+.0%}，持续 {dur_min} 分钟）！"
 
-        # 11. 攻势增幅丹（combat_boost）
-        if subtype == "combat_boost":
-            pm = float(pill.get("physical_damage_multiplier", 1.2) or 1.2)
-            mm = float(pill.get("magic_damage_multiplier", pm) or pm)
-            self._add_temp_effect(player, pill_name, "physical_damage", pm, dur_min)
-            self._add_temp_effect(player, pill_name, "magic_damage", mm, dur_min)
-            return True, f"⚔️ 服下【{pill_name}】，战意沸腾：物伤 {pm:.2f}x / 法伤 {mm:.2f}x（持续 {dur_min} 分钟）！"
+        # 11. 攻防增幅丹（combat_boost / defensive_boost：按实际配置增量生效）
+        if subtype in ("combat_boost", "defensive_boost"):
+            notes = self._apply_stat_multipliers_from_pill(player, pill, dur_min)
+            if not notes:
+                fallback = "all_attack" if subtype == "combat_boost" else "all_defense"
+                self._add_temp_effect(player, pill_name, fallback, 1.2, dur_min)
+                notes = ["攻势+20%" if subtype == "combat_boost" else "防御+20%"]
+            prefix = "⚔️" if subtype == "combat_boost" else "🛡️"
+            return True, f"{prefix} 服下【{pill_name}】，药力激荡：{'、'.join(notes)}（持续 {dur_min} 分钟）！"
 
-        # 12. 防御增幅丹（defensive_boost）
-        if subtype == "defensive_boost":
-            pd = float(pill.get("physical_defense_multiplier", 1.2) or 1.2)
-            md = float(pill.get("magic_defense_multiplier", pd) or pd)
-            self._add_temp_effect(player, pill_name, "physical_defense", pd, dur_min)
-            self._add_temp_effect(player, pill_name, "magic_defense", md, dur_min)
-            return True, f"🛡️ 服下【{pill_name}】，灵甲护体：物防 {pd:.2f}x / 法防 {md:.2f}x（持续 {dur_min} 分钟）！"
-
-        # 13. 破境增益丹（breakthrough_boost，如幸运丹）
+        # 12. 破境增益丹（breakthrough_boost，如幸运丹）
         if subtype == "breakthrough_boost":
             bonus = float(pill.get("breakthrough_bonus", 0.10) or 0.10)
             self._add_temp_effect(player, pill_name, "breakthrough_bonus", bonus, dur_min)

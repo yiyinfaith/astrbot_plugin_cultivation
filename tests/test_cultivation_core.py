@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import sys
 import time
 import unittest
@@ -379,6 +380,88 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertGreater(total_hours / 24.0, 25.0)
         self.assertLess(total_hours / 24.0, 90.0)
+
+    async def test_audit_regression_fixes(self):
+        await run_cmd(self.plugin.cmd_register(FakeEvent("r1", "修仙注册", "审计道友")))
+        p = await self.plugin.db.get_player("r1")
+        p.level_index = 20
+        await self.plugin.db.update_player(p)
+
+        # 1. 协程级并发事务隔离：并发协程不可绕锁，回滚不污染其他协程
+        async def tx_rollback():
+            try:
+                async with self.plugin.db.transaction():
+                    pl = await self.plugin.db.get_player("r1")
+                    pl.gold = 1
+                    await self.plugin.db.update_player(pl)
+                    await asyncio.sleep(0.02)
+                    raise RuntimeError("boom")
+            except RuntimeError:
+                pass
+
+        async def tx_commit():
+            await asyncio.sleep(0.005)
+            async with self.plugin.db.transaction():
+                pl = await self.plugin.db.get_player("r1")
+                pl.gold += 777
+                await self.plugin.db.update_player(pl)
+
+        before_gold = (await self.plugin.db.get_player("r1")).gold
+        await asyncio.gather(tx_rollback(), tx_commit())
+        self.assertEqual((await self.plugin.db.get_player("r1")).gold, before_gold + 777)
+        self.assertEqual(self.plugin.db._get_tx_depth(), 0)
+
+        # 2. 修炼加速丹 0.5 增量 -> 1.5x（而非 0.5x），狂暴丹只改物伤物防不乱改法伤，容量丹生效，count=0 拒绝
+        p = await self.plugin.db.get_player("r1")
+        self.plugin.pill_mgr.add_pill(p, "修炼加速丹", 1)
+        self.plugin.pill_mgr.add_pill(p, "狂暴丹", 1)
+        self.plugin.pill_mgr.add_pill(p, "灵气容量丹", 1)
+        ok_zero, _ = self.plugin.pill_mgr.use_pill(p, "修炼加速丹", 0)
+        self.assertFalse(ok_zero)
+
+        ok_spd, _ = self.plugin.pill_mgr.use_pill(p, "修炼加速丹", 1)
+        self.assertTrue(ok_spd)
+        self.assertAlmostEqual(self.plugin.pill_mgr.get_active_multipliers(p)["exp"], 1.5)
+
+        ok_kb, _ = self.plugin.pill_mgr.use_pill(p, "狂暴丹", 1)
+        self.assertTrue(ok_kb)
+        m_kb = self.plugin.pill_mgr.get_active_multipliers(p)
+        self.assertAlmostEqual(m_kb["physical_damage"], 3.0)
+        self.assertAlmostEqual(m_kb["physical_defense"], 0.5)
+        self.assertAlmostEqual(m_kb["magic_damage"], 1.0)
+
+        old_max_sq = p.max_spiritual_qi
+        ok_cap, _ = self.plugin.pill_mgr.use_pill(p, "灵气容量丹", 1)
+        self.assertTrue(ok_cap)
+        self.assertGreater(p.max_spiritual_qi, old_max_sq)
+
+        # 3. 吃稀有灵草绝不倒扣已积累到 40% 的破境保底
+        p.level_up_rate = 40
+        self.plugin.ring_mgr.add_item(p, "千年青灵草", 1)
+        await self.plugin.db.update_player(p)
+        ok_eat, _ = await self.plugin.farm_mgr.eat_herb("r1", "千年青灵草", 1)
+        self.assertTrue(ok_eat)
+        self.assertEqual((await self.plugin.db.get_player("r1")).level_up_rate, 42)
+
+        # 4. 严格数量校验：丢弃 0 / 出售 -1 必须拒绝且不扣物品
+        p = await self.plugin.db.get_player("r1")
+        self.plugin.ring_mgr.add_item(p, "青铜剑", 1)
+        await self.plugin.db.update_player(p)
+        r_zero = await run_cmd(self.plugin.cmd_discard(FakeEvent("r1", "修仙丢弃 青铜剑 0")))
+        self.assertIn("正整数", r_zero[0])
+        r_neg = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("r1", "修仙出售 青铜剑 -1")))
+        self.assertIn("正整数", r_neg[0])
+        self.assertEqual((await self.plugin.db.get_player("r1")).get_storage_ring_items().get("青铜剑"), 1)
+
+        # 5. 枯萎地不计入 get_all_farm_summaries 的 planted_count / mature_count
+        await self.plugin.farm_mgr.plant_seed("r1", "青灵草种", 1)
+        plots = await self.plugin.db.get_farm_plots("r1")
+        plots[0].mature_time = int(time.time()) - 10
+        await self.plugin.db.save_farm_plot(plots[0])
+        await self.plugin.farm_mgr.harvest_all("r1")
+        summaries = {s["user_id"]: s for s in await self.plugin.db.get_all_farm_summaries()}
+        self.assertEqual(summaries["r1"]["planted_count"], 0)
+        self.assertEqual(summaries["r1"]["mature_count"], 0)
 
     async def test_dual_cultivation_and_pvp_with_at_component(self):
         await run_cmd(self.plugin.cmd_register(FakeEvent("c1", "修仙注册", "剑修甲")))

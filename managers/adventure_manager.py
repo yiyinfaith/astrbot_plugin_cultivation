@@ -77,6 +77,10 @@ class AdventureManager:
         return round(encounter, 4), round(danger, 4), round(normal, 4)
 
     def format_overview(self, player: Player) -> str:
+        if not self.maps or not self.durations:
+            return "历练地图配置暂未就绪，请联系管理员检查配置。"
+        short_d = self.durations.get("short") or next(iter(self.durations.values()))
+        long_d = self.durations.get("long") or short_d
         lines = [
             "🗺️ 【历练系统 · 地图与行程一览】",
             "用法：修仙历练 <地图名或编号> [短途|中途|长途]",
@@ -100,8 +104,8 @@ class AdventureManager:
             req_lv = int(m.get("required_level", 0))
             req_name = self.config_manager.get_level_name(req_lv, player.cultivation_type)
             lock = "✅" if player.level_index >= req_lv else f"🔒需{req_name}"
-            enc_s, dan_s, _ = self.calc_probabilities(m, self.durations["short"])
-            enc_l, dan_l, _ = self.calc_probabilities(m, self.durations["long"])
+            enc_s, dan_s, _ = self.calc_probabilities(m, short_d)
+            enc_l, dan_l, _ = self.calc_probabilities(m, long_d)
             lines.append(
                 f"{m['id']}. {m['name']} [{m['danger_label']}] {lock}\n"
                 f"   短途(奇遇{int(enc_s*100)}%/遇险{int(dan_s*100)}%) → 长途(奇遇{int(enc_l*100)}%/遇险{int(dan_l*100)}%)\n"
@@ -114,6 +118,8 @@ class AdventureManager:
     async def start_adventure(
         self, user_id: str, map_query: Optional[str] = None, dur_query: Optional[str] = None
     ) -> Tuple[bool, str]:
+        if not self.maps or not self.durations:
+            return False, "历练地图配置暂未就绪，请联系管理员检查配置。"
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
@@ -200,6 +206,8 @@ class AdventureManager:
         return f"🧭 正在【{mname}】进行【{dname}历练】，距离归来还剩：{format_duration(left)}。"
 
     async def cancel_adventure(self, user_id: str) -> Tuple[bool, str]:
+        if not self.maps or not self.durations:
+            return False, "历练地图配置暂未就绪，请联系管理员检查配置。"
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
@@ -214,6 +222,8 @@ class AdventureManager:
             return True, f"已从【{mname}】提前撤回（本次中途退出无收获）。"
 
     async def finish_adventure(self, user_id: str) -> Tuple[bool, str]:
+        if not self.maps or not self.durations:
+            return False, "历练地图配置暂未就绪，请联系管理员检查配置。"
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
@@ -300,11 +310,13 @@ class AdventureManager:
                 outcome_tag = "⚠️ 【途中遇险 · 收益减半】"
                 event_title = ev["title"]
                 event_desc = ev["desc"]
-                # 扣除少量当前灵气/气血（保底留 20%，不致死）
+                # 扣除少量当前灵气/气血（不致死，残血时不反向回血）
                 if player.cultivation_type == "灵修":
-                    player.spiritual_qi = max(int(player.max_spiritual_qi * 0.2), int(player.spiritual_qi * 0.8))
+                    sq_floor = int(player.max_spiritual_qi * 0.2)
+                    player.spiritual_qi = min(player.spiritual_qi, max(sq_floor, int(player.spiritual_qi * 0.8)))
                 else:
-                    player.blood_qi = max(int(player.max_blood_qi * 0.2), int(player.blood_qi * 0.8))
+                    bq_floor = int(player.max_blood_qi * 0.2)
+                    player.blood_qi = min(player.blood_qi, max(bq_floor, int(player.blood_qi * 0.8)))
                 if random.random() < 0.25:
                     self._grant_normal_drop(player, map_cfg, drops_text)
             else:
@@ -348,5 +360,9 @@ class AdventureManager:
         pick = random.choices(pool, weights=[x["weight"] for x in pool], k=1)[0]
         cnt = random.randint(int(pick.get("min", 1)), int(pick.get("max", 1)))
         name = pick["item"]
-        ok, _ = self.ring_manager.add_item(player, name, cnt)
-        drops_text.append(f"{name} x{cnt}" + ("" if ok else "（储物戒已满）"))
+        if pick.get("kind") == "pill" or self.config_manager.is_pill(name):
+            self.pill_manager.add_pill(player, name, cnt)
+            drops_text.append(f"{name} x{cnt}（已入丹药背包）")
+        else:
+            ok, _ = self.ring_manager.add_item(player, name, cnt)
+            drops_text.append(f"{name} x{cnt}" + ("" if ok else "（储物戒已满）"))

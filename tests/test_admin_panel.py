@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import sys
@@ -94,6 +95,31 @@ class CommandAndPanelStaticTests(unittest.TestCase):
         self.assertEqual(bad.initial_gold, 500)
         self.assertAlmostEqual(bad.farm_steal_fail_rate, 0.25)
 
+    def test_no_yield_inside_db_transaction_and_unique_pill_names(self):
+        # 静态 AST 审计：handlers 中严禁在 async with ...transaction() 块内执行 yield
+        for py in (PLUGIN_ROOT / "handlers").glob("*.py"):
+            tree = ast.parse(py.read_text(encoding="utf-8"), filename=str(py))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.AsyncWith):
+                    is_tx = any(
+                        isinstance(item.context_expr, ast.Call)
+                        and isinstance(item.context_expr.func, ast.Attribute)
+                        and item.context_expr.func.attr == "transaction"
+                        for item in node.items
+                    )
+                    if is_tx:
+                        for sub in ast.walk(node):
+                            self.assertNotIsInstance(
+                                sub,
+                                ast.Yield,
+                                f"{py.name}:{getattr(sub, 'lineno', '?')} 禁止在 db.transaction() 块内 yield",
+                            )
+
+        # 静态配置审计：utility_pills.json 中不得存在同名丹药导致索引覆盖
+        upills = json.loads((PLUGIN_ROOT / "config" / "utility_pills.json").read_text(encoding="utf-8"))
+        names = [p["name"] for p in upills]
+        self.assertEqual(len(names), len(set(names)), "utility_pills.json 存在重名丹药")
+
 
 class AdminApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -173,6 +199,24 @@ class AdminApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
         bi = await self.api.call(self.api.broadcast_item, body={"item_name": "青灵草种", "count": 3})
         self.assertEqual(bi["affected"], 1)
         await self.api.call(self.api.maintenance_cleanup)
+
+        # 校验管理接口防大整数溢出、字符串布尔解析、重名拦截与假商品拦截
+        from astrbot_plugin_cultivation.webui import ApiError
+
+        with self.assertRaises(ApiError):
+            await self.api.call(self.api.player_create, body={"user_id": "a2", "user_name": "测试大能"})
+        with self.assertRaises(ApiError):
+            await self.api.call(self.api.player_adjust, body={"user_id": "a1", "gold_delta": 10**20})
+        with self.assertRaises(ApiError):
+            await self.api.call(
+                self.api.shop_item_update,
+                body={"shop_id": "pill_pavilion", "name": "不存在的假道具", "price": 100, "stock": 1},
+            )
+        await self.api.call(
+            self.api.player_update,
+            body={"user_id": "a1", "has_resurrection_pill": "false"},
+        )
+        self.assertFalse((await self.plugin.db.get_player("a1")).has_resurrection_pill)
 
         # 级联删除修士
         await self.api.call(self.api.player_delete, body={"user_id": "a1"})
