@@ -262,7 +262,7 @@ class SpiritFarmManager:
             f"🌿 【{player.user_name}的灵草仓库】总估值：{total_val:,} 灵石",
             *rows,
             "",
-            "快捷操作：修仙使用 <名> [数]（吃下）｜修仙出售灵草 <名|全部>｜修仙锁定/修仙解锁 <名>",
+            "快捷操作：修仙使用 <名> [数]（吃下）｜修仙出售 <名|全部>｜修仙锁定/修仙解锁 <名>",
         ]
         return "\n".join(lines)
 
@@ -842,7 +842,7 @@ class SpiritFarmManager:
 
             info = self.config_manager.get_herb_info(herb_query)
             if not info:
-                return False, f"「{herb_query}」不是灵田灵草，若想一键卖出全部灵草请发送「修仙出售灵草 全部」。"
+                return False, f"「{herb_query}」不是灵田灵草，若想一键卖出全部灵草请发送「修仙出售 全部」。"
             hname = info["name"]
             if hname in locked_set:
                 return False, f"【{hname}】已锁定，请先发送「修仙解锁 {hname}」后再出售。"

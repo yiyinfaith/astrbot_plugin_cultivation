@@ -320,11 +320,6 @@ class CultivationPlugin(Star):
         async for r in self._guard(event, self.gameplay_h.handle_steal(event)):
             yield r
 
-    @filter.command("修仙出售灵草")
-    async def cmd_sell_herb(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.gameplay_h.handle_sell_herb(event)):
-            yield r
-
     @filter.command("修仙灵草")
     async def cmd_herb_list(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.gameplay_h.handle_herb_list(event)):

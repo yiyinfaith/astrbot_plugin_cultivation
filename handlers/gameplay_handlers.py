@@ -204,21 +204,6 @@ class GameplayHandlers:
         _, msg = await self.p.farm_mgr.eat_herb(uid, args[0], cnt)
         yield event.plain_result(msg)
 
-    async def handle_sell_herb(self, event):
-        uid = str(event.get_sender_id())
-        args = get_command_args(event)
-        if not args:
-            yield event.plain_result("用法：修仙出售灵草 <灵草名|全部> [数量]")
-            return
-        cnt = parse_strict_positive_int(args[1], default=None, max_val=9999) if len(args) > 1 else None
-        if len(args) > 1 and cnt is None:
-            yield event.plain_result("出售数量必须为 1~9999 之间的正整数。")
-            return
-        _, msg = await self.p.farm_mgr.sell_herb(uid, args[0], cnt)
-        yield event.plain_result(msg)
-
-    # ==================== PVP / 双修 / 排行 ====================
-
     async def handle_duel(self, event):
         uid = str(event.get_sender_id())
         args = get_command_args(event)
