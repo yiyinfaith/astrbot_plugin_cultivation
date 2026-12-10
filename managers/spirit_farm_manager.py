@@ -210,62 +210,6 @@ class SpiritFarmManager:
             "plots": plot_views,
         }
 
-    def format_seed_shop(self, player: Player) -> str:
-        seeds = self.cfg.get("seeds", [])
-        lines = [
-            "🌱 【随身药园 · 灵草种子铺】",
-            "用法：修仙购买 <种子名> [数量]｜修仙种植 <种子名> [数量]",
-            "",
-        ]
-        for idx, s in enumerate(seeds, 1):
-            req_lv = int(s.get("required_level", 0))
-            req_name = self.config_manager.get_level_name(req_lv, player.cultivation_type)
-            lock = "✅" if player.level_index >= req_lv else f"🔒需{req_name}"
-            mins = max(1, int(round(int(s["grow_minutes"]) / self.settings.farm_growth_speed_multiplier)))
-            lines.append(
-                f"{idx}. {s['seed_name']} [{s['rank']}] {lock}\n"
-                f"   售价：{s['seed_price']:,} 灵石｜成熟：{format_duration(mins * 60)}｜基础产量：{s['base_yield']} 株\n"
-                f"   成药：{s['herb_name']}（卖 {s['sell_price']} 灵石 / 吃 +{s['eat_exp']} 修为）\n"
-                f"   变异：{s['rare_herb_name']}（卖 {s['rare_sell_price']} 灵石 / 吃 +{s['rare_eat_exp']} 修为 & 破境+{s['rare_breakthrough_bonus']}%）"
-            )
-        return "\n".join(lines)
-
-    async def format_herb_inventory(self, user_id: str) -> str:
-        """快捷展示玩家持有的全部普通与变异灵草、单价、锁定状态及总估值。"""
-        player = await self.db.get_player(user_id)
-        if not player:
-            return "请先发送「修仙注册」踏入仙途。"
-        profile = await self.db.get_or_create_farm_profile(user_id, self.initial_plots)
-        locked = set(profile.locked_items)
-        items = player.get_storage_ring_items()
-
-        rows: List[str] = []
-        total_val = 0
-        for hname in self.config_manager.get_all_herb_names():
-            qty = items.get(hname, 0)
-            if qty <= 0:
-                continue
-            info = self.config_manager.get_herb_info(hname)
-            if not info:
-                continue
-            val = int(info["sell_price"]) * qty
-            total_val += val
-            lk = "🔒" if hname in locked else ""
-            rare = "✨" if info["is_rare"] else ""
-            bt = f"｜破境+{info['breakthrough_bonus']}%" if info["breakthrough_bonus"] else ""
-            rows.append(
-                f"• {lk}{rare}{hname} ×{qty}｜卖 {info['sell_price']}石/株｜吃 +{info['eat_exp']}修为{bt}"
-            )
-        if not rows:
-            return "🌿 你的背包中目前还没有灵田灵草，快去「修仙种植」和「修仙收获」吧！"
-        lines = [
-            f"🌿 【{player.user_name}的灵草仓库】总估值：{total_val:,} 灵石",
-            *rows,
-            "",
-            "快捷操作：修仙使用 <名> [数]（吃下）｜修仙出售 <名|全部>｜修仙锁定/修仙解锁 <名>",
-        ]
-        return "\n".join(lines)
-
     async def format_farm_view(self, viewer_id: str, target_id: Optional[str] = None) -> str:
         uid = str(target_id or viewer_id)
         is_self = uid == str(viewer_id)
@@ -287,7 +231,7 @@ class SpiritFarmManager:
             if st == "empty":
                 lines.append(f"[{idx}号] 空闲")
             elif st == "withered":
-                lines.append(f"[{idx}号] 🥀 {pv['herb_name']}（已枯萎，发「修仙铲除」翻土）")
+                lines.append(f"[{idx}号] 🥀 {pv['herb_name']}（已枯萎，发「修仙收获」自动翻土）")
             elif st == "mature":
                 pest_s = f" 🐛×{pv['pests']}" if pv["pests"] else ""
                 steal_s = f" 被偷×{pv['stolen_count']}" if pv["stolen_count"] else ""
@@ -305,7 +249,7 @@ class SpiritFarmManager:
                 return False, "请先发送「修仙注册」踏入仙途。"
             seed = self.config_manager.get_seed_by_name(seed_query)
             if not seed:
-                return False, f"未找到种子「{seed_query}」，请发送「修仙种子」查看目录。"
+                return False, f"未找到种子「{seed_query}」，请发送「修仙商店 种子」查看目录。"
             req_lv = int(seed.get("required_level", 0))
             if player.level_index < req_lv:
                 need = self.config_manager.get_level_name(req_lv, player.cultivation_type)
@@ -333,7 +277,7 @@ class SpiritFarmManager:
                 return False, "请先发送「修仙注册」踏入仙途。"
             seed = self.config_manager.get_seed_by_name(seed_query)
             if not seed:
-                return False, f"未找到种子「{seed_query}」，请发送「修仙种子」查看目录。"
+                return False, f"未找到种子「{seed_query}」，请发送「修仙商店 种子」查看目录。"
 
             seed_name = seed["seed_name"]
             have = self.ring_manager.get_item_count(player, seed_name)
@@ -347,8 +291,8 @@ class SpiritFarmManager:
             empty_slots = [i for i in range(1, profile.unlocked_plots + 1) if i not in occupied]
             if not empty_slots:
                 if withered_cnt > 0:
-                    return False, f"药园有 {withered_cnt} 块已枯萎地块占着空位，请先发送「修仙铲除」翻土清理后再播种！"
-                return False, f"当前 {profile.unlocked_plots} 块灵田已种满！可等待收获或发送「修仙开垦灵田」扩建。"
+                    return False, f"药园有 {withered_cnt} 块已枯萎地块占着空位，请先发送「修仙收获」翻土清理后再播种！"
+                return False, f"当前 {profile.unlocked_plots} 块灵田已种满！可等待收获或发送「修仙灵田 开垦」扩建。"
 
             want = len(empty_slots) if count is None else max(1, int(count))
             actual = min(want, have, len(empty_slots))
@@ -411,7 +355,7 @@ class SpiritFarmManager:
                 if not growing:
                     withered = [p for p in plots if p.is_withered]
                     if withered:
-                        return False, f"药园共有 {len(withered)} 块枯萎地，请先发送「修仙铲除」翻土后再播种。"
+                        return False, f"药园共有 {len(withered)} 块枯萎地，请先发送「修仙收获」翻土后再播种。"
                     return False, "随身药园空空如也，先去「修仙种植」播下灵草吧。"
                 soonest = min(p.mature_time - now for p in growing)
                 return False, f"灵草尚未成熟，最快的一株还需 {format_duration(soonest)}。"
@@ -446,7 +390,7 @@ class SpiritFarmManager:
                     gained_herbs[rname] = gained_herbs.get(rname, 0) + 1
                     rare_hits.append(rname)
 
-                # 收获后进入枯萎状态，等待「修仙铲除」翻土
+                # 收获后进入枯萎状态，由「修仙收获」紧接着自动翻土
                 plot.is_withered = True
                 plot.stolen_count = 0
                 plot.stolen_by = []
@@ -467,10 +411,9 @@ class SpiritFarmManager:
             if rare_hits:
                 lines.append(f"✨ 灵土孕奇变异，额外喜获：{'、'.join(rare_hits)}！")
             if pest_penalty_plots > 0:
-                lines.append(f"🐛 有 {pest_penalty_plots} 块地收获前未除虫，产量略有折损（下次记得先发「修仙除虫」）。")
+                lines.append(f"🐛 有 {pest_penalty_plots} 块地收获前未除虫，产量略有折损（「修仙收获」会先自动除虫，帮人除虫用「修仙除虫 @道友」）。")
             if stolen_total > 0:
                 lines.append(f"😤 成熟期间共被狡猾群友顺走了 {stolen_total} 株。")
-            lines.append("🥀 收获后的地块已枯萎，发送「修仙铲除」一键翻土赚修为！")
             return True, "\n".join(lines)
 
     async def shovel_withered(self, user_id: str) -> Tuple[bool, str]:

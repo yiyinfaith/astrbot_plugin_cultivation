@@ -52,7 +52,7 @@ class DualCultivationManager:
             await self.db.create_dual_request(from_id, p1.user_name, target_id, ttl_seconds=300)
             return (
                 True,
-                f"💫 已向道友【{p2.user_name}】发出双修邀请（5 分钟内有效）。\n请对方发送「修仙接受双修」或「修仙拒绝双修」。",
+                f"💫 已向道友【{p2.user_name}】发出双修邀请（5 分钟内有效）。\n请对方发送「修仙双修 接受」或「修仙双修 拒绝」。",
             )
 
     async def accept_request(self, target_id: str) -> Tuple[bool, str]:

@@ -42,38 +42,36 @@ class PlayerHandlers:
             "• 修仙状态 — 境界、修为、灵石、装备、增益、灵田、今日次数与冷却一页看全",
             "• 修仙签到 — 每日签到领灵石与修为",
             "• 修仙闭关 / 修仙出关 — 挂机吐纳修炼",
-            "• 修仙突破信息 / 修仙突破 [破境丹] — 查看并尝试破境",
+            "• 修仙突破 [破境丹] — 尝试破境（成功率与可用破境丹见「修仙状态」）",
             "• 修仙改名 <新道号> — 修改道号",
             "• 修仙飞升 — 圆满后转世重修，保留物品并获永久全属性加成",
             "",
             "【历练系统】",
             "• 修仙历练 [地图] [短途|中途|长途] — 查看地图或启程历练",
-            "• 修仙历练状态 / 修仙历练结算 / 修仙取消历练",
+            "• 在途中再发「修仙历练」看进度、到点自动结算；修仙历练 取消 — 中途撤回",
             "",
             "【随身灵田】",
             "• 修仙灵田 [@道友] — 查看自己或偷看群友药园（返回 2.5D 土地图）",
-            "• 修仙种子 — 逛种子铺（用「修仙购买 <种子名> [数]」购买）",
-            "• 修仙种植 <名> [数] / 修仙收获 — 播种与一键丰收",
-            "• 修仙除虫 [@道友] / 修仙铲除 — 清噬灵虫与翻土清枯",
-            "• 修仙开垦灵田 / 修仙改良灵土 — 扩地与升级土质（升级瞬熟灵草）",
+            "• 修仙种植 <名> [数] — 播种（种子在「修仙商店 种子」购买）",
+            "• 修仙收获 — 一键打理：除虫、收成熟灵草、翻土清枯；修仙除虫 @道友 — 帮人除虫",
+            "• 修仙灵田 开垦 / 修仙灵田 改良 — 扩地与升级土质（升级瞬熟灵草）",
             "• 修仙浇水 @道友 / 修仙偷菜 @道友 — 施灵雨互助与顺手牵羊",
-            "• 修仙灵草 — 灵草速览（单价、修为与锁定状态）",
             "",
             "【商店、丹道与背包】",
-            "• 修仙商店 [丹药|兵器|百宝] / 修仙购买 <名> [数] — 商店货物与种子统一购买",
+            "• 修仙商店 [丹药|兵器|百宝|种子] / 修仙购买 <名> [数] — 商店货物与种子统一购买",
             "• 修仙使用 <名> [数] — 服丹、装备、换背包、吃灵草、种种子",
             "• 修仙丹方 / 修仙炼丹 <丹名> [次数]",
             "• 修仙卸下 <部位|名> — 卸下兵器、防具或功法",
-            "• 修仙背包 [页码] — 物品、丹药与身上装备一个背包看全部",
+            "• 修仙背包 [分类|关键词] [页码] — 物品、丹药与身上装备一个背包看全部（如：修仙背包 灵草）",
             "• 修仙出售 <名|全部> [数] / 修仙丢弃 <名> [数] — 「全部」一键卖光未锁定灵草",
-            "• 修仙搜索 <关键词> / 修仙物品信息 <名> — 查任意物品、丹药、灵草、种子",
+            "• 修仙物品信息 <名> — 查任意物品、丹药、灵草、种子（丹药附丹方）",
             "• 修仙锁定 [名] / 修仙解锁 <名> — 锁住的物品不会被出售、丢弃或赠送",
             "• 修仙赠予 @道友 <名> [数] — 直接送达对方背包",
             "",
             "【社交与排行】",
             "• 修仙决斗 @道友 — 败者损失修为与灵石",
             "• 修仙施毒 @道友 <毒丹> — 对群友施放虚弱丹等毒丹",
-            "• 修仙双修 @道友 / 修仙接受双修 / 修仙拒绝双修",
+            "• 修仙双修 @道友 / 修仙双修 接受 / 修仙双修 拒绝",
             "• 修仙排行 [境界|战力|灵石|偷菜]",
         ]
         yield event.plain_result("\n".join(lines))
@@ -132,9 +130,18 @@ class PlayerHandlers:
         elif req_exp > 0:
             pct = min(1.0, player.experience / max(1, req_exp))
             ready = "，✅可突破" if player.experience >= req_exp else ""
-            exp_line = f"修为：{player.experience:,} / {req_exp:,}（{pct:.0%}{ready}）｜突破成功率 {bt['total_rate']:.0%}"
+            exp_line = f"修为：{player.experience:,} / {req_exp:,}（{pct:.0%}{ready}）"
         else:
             exp_line = f"修为：{player.experience:,}"
+        bt_lines = []
+        if not bt.get("maxed"):
+            bt_lines.append(
+                f"突破：{bt['current_level']} → {bt['next_level']}｜成功率 {bt['total_rate']:.1%}"
+                f"（基础 {bt['base_rate']:.0%} + 灵草/悟道保底 {bt['herb_bonus']:.0%}（上限 {bt['pity_cap']}%）"
+                f" + 丹药 {bt['temp_bonus']:+.0%}）"
+            )
+            if bt["matching_pills"]:
+                bt_lines.append("可用破境丹：" + "、".join(bt["matching_pills"]) + "（修仙突破 <丹名>）")
 
         # —— 当前行动 ——
         if cd.type == UserStatus.CULTIVATING and player.cultivation_start_time > 0:
@@ -224,6 +231,7 @@ class PlayerHandlers:
             f"📜 【修士玉简 · {player.user_name}】",
             f"境界：{level_text}｜全服第 {rank}/{total} 名",
             exp_line,
+            *bt_lines,
             f"灵根：{player.spiritual_root}（修炼 {speed:.2f}x）｜战力：{power:,}",
             f"灵石：{player.gold:,}",
             f"当前：{doing}",
@@ -256,7 +264,7 @@ class PlayerHandlers:
         lines += ["", "【今日】" + "｜".join(today_bits)]
         lines.append("【冷却】" + ("｜".join(cds) if cds else "无"))
         if dual_req:
-            lines.append(f"💞 待处理：【{dual_req.get('from_name', '道友')}】邀你双修（修仙接受双修 / 修仙拒绝双修）")
+            lines.append(f"💞 待处理：【{dual_req.get('from_name', '道友')}】邀你双修（修仙双修 接受 / 修仙双修 拒绝）")
         yield event.plain_result("\n".join(lines))
 
     async def handle_check_in(self, event):
@@ -392,37 +400,6 @@ class PlayerHandlers:
                             f"获得修为 +{gained:,}｜当前修为：{player.experience:,}{deviation_note}"
                         )
         yield event.plain_result(reply)
-
-    async def handle_breakthrough_info(self, event):
-        uid = str(event.get_sender_id())
-        player = await self.p.db.get_player(uid)
-        if not player:
-            yield event.plain_result("请先发送「修仙注册」踏入仙途。")
-            return
-        info = self.p.breakthrough_mgr.get_breakthrough_info(player)
-        if info.get("maxed"):
-            need = self.p.cultivation_mgr.ascension_exp_required(player.cultivation_type)
-            yield event.plain_result(
-                f"你已登临【{info['current_level']}】绝巅，举世无双！\n"
-                f"飞升进度：{player.experience:,} / {need:,} 修为"
-                + ("，可发送「修仙飞升」转世重修！" if player.experience >= need else "，继续闭关积累修为即可飞升。")
-            )
-            return
-
-        status = "✅ 修为已满，可立即破境" if info["can_break"] else f"❌ 还差 {info['required_exp'] - info['current_exp']:,} 修为"
-        lines = [
-            f"⚡ 【破境玉简 · {player.user_name}】",
-            f"当前境界：{info['current_level']} → 下一境界：{info['next_level']}",
-            f"修为进度：{info['current_exp']:,} / {info['required_exp']:,}（{status}）",
-            f"当前成功率：{info['total_rate']:.1%}（基础 {info['base_rate']:.0%} + 灵草/悟道保底 {info['herb_bonus']:.0%}"
-            f"（上限 {info['pity_cap']}%） + 临时丹药 {info['temp_bonus']:+.0%}）",
-        ]
-        if info["matching_pills"]:
-            lines.append("背包可用破境丹：" + "、".join(info["matching_pills"]))
-            lines.append("提示：发送「修仙突破 <破境丹名>」可服丹助破境！")
-        else:
-            lines.append("提示：发送「修仙突破」尝试破境，或先服用变异灵草 / 购买破境丹提高成功率。")
-        yield event.plain_result("\n".join(lines))
 
     async def handle_breakthrough(self, event):
         uid = str(event.get_sender_id())

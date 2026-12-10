@@ -115,7 +115,7 @@ class AdventureManager:
                 f"   {m['description']}"
             )
         lines.append("")
-        lines.append("其他指令：修仙历练状态 / 修仙历练结算 / 修仙取消历练")
+        lines.append("在途中再发「修仙历练」可查看进度，到点自动结算；「修仙历练 取消」中途撤回")
         return "\n".join(lines)
 
     async def start_adventure(
@@ -132,7 +132,7 @@ class AdventureManager:
             if cd.type == UserStatus.CULTIVATING:
                 return False, "你正在闭关修炼，请先发送「修仙出关」后再外出历练。"
             if cd.type == UserStatus.ADVENTURING:
-                return False, "你正在历练途中！可发送「修仙历练状态」查看进度，或「修仙历练结算」收菜。"
+                return False, "你正在历练途中！发送「修仙历练」查看进度或到点结算。"
 
             now = int(time.time())
             cooldown_until = await self.db.get_adventure_cooldown(user_id)
@@ -186,7 +186,7 @@ class AdventureManager:
                     f"🧭 已启程前往【{map_cfg['name']}】进行【{dur_cfg['name']}历练】！\n"
                     f"预计耗时：{format_duration(actual_seconds)}\n"
                     f"本次概率：奇遇 {enc_p:.0%}（爆极品）｜遇险 {dan_p:.0%}（收益减半）\n"
-                    f"时间到后发送「修仙历练结算」领取收获，中途撤退可发「修仙取消历练」。"
+                    f"时间到后再发「修仙历练」领取收获，中途撤退可发「修仙历练 取消」。"
                 ),
             )
 
@@ -204,7 +204,7 @@ class AdventureManager:
         mname = extra.get("map_name", "未知地图")
         dname = extra.get("duration_name", "历练")
         if now >= cd.scheduled_time:
-            return f"✅ 你在【{mname}】的【{dname}历练】已完成！请发送「修仙历练结算」揭晓收获。"
+            return f"✅ 你在【{mname}】的【{dname}历练】已完成！请发送「修仙历练」揭晓收获。"
         left = cd.scheduled_time - now
         return f"🧭 正在【{mname}】进行【{dname}历练】，距离归来还剩：{format_duration(left)}。"
 

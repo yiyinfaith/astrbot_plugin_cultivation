@@ -162,11 +162,6 @@ class CultivationPlugin(Star):
         async for r in self._guard(event, self.player_h.handle_ascend(event)):
             yield r
 
-    @filter.command("修仙突破信息")
-    async def cmd_breakthrough_info(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.player_h.handle_breakthrough_info(event)):
-            yield r
-
     @filter.command("修仙突破")
     async def cmd_breakthrough(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.player_h.handle_breakthrough(event)):
@@ -226,11 +221,6 @@ class CultivationPlugin(Star):
         async for r in self._guard(event, self.inventory_h.handle_sell_item(event)):
             yield r
 
-    @filter.command("修仙搜索")
-    async def cmd_search(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.inventory_h.handle_search(event)):
-            yield r
-
     @filter.command("修仙锁定")
     async def cmd_lock_item(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.inventory_h.handle_lock_item(event)):
@@ -253,31 +243,11 @@ class CultivationPlugin(Star):
         async for r in self._guard(event, self.gameplay_h.handle_adventure(event)):
             yield r
 
-    @filter.command("修仙历练状态")
-    async def cmd_adventure_status(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.gameplay_h.handle_adventure_status(event)):
-            yield r
-
-    @filter.command("修仙历练结算")
-    async def cmd_adventure_finish(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.gameplay_h.handle_adventure_finish(event)):
-            yield r
-
-    @filter.command("修仙取消历练")
-    async def cmd_adventure_cancel(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.gameplay_h.handle_adventure_cancel(event)):
-            yield r
-
     # ==================== 独立随身灵田指令（QQ农场偷菜） ====================
 
     @filter.command("修仙灵田")
     async def cmd_farm_view(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.gameplay_h.handle_farm_view(event)):
-            yield r
-
-    @filter.command("修仙种子")
-    async def cmd_seed_shop(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.gameplay_h.handle_seed_shop(event)):
             yield r
 
     @filter.command("修仙种植")
@@ -295,21 +265,6 @@ class CultivationPlugin(Star):
         async for r in self._guard(event, self.gameplay_h.handle_clear_pests(event)):
             yield r
 
-    @filter.command("修仙铲除")
-    async def cmd_shovel(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.gameplay_h.handle_shovel(event)):
-            yield r
-
-    @filter.command("修仙开垦灵田")
-    async def cmd_unlock_plot(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.gameplay_h.handle_unlock_plot(event)):
-            yield r
-
-    @filter.command("修仙改良灵土")
-    async def cmd_upgrade_soil(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.gameplay_h.handle_upgrade_soil(event)):
-            yield r
-
     @filter.command("修仙浇水")
     async def cmd_water(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.gameplay_h.handle_water(event)):
@@ -318,11 +273,6 @@ class CultivationPlugin(Star):
     @filter.command("修仙偷菜")
     async def cmd_steal(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.gameplay_h.handle_steal(event)):
-            yield r
-
-    @filter.command("修仙灵草")
-    async def cmd_herb_list(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.gameplay_h.handle_herb_list(event)):
             yield r
 
     # ==================== PVP / 双修 / 排行榜指令 ====================
@@ -340,16 +290,6 @@ class CultivationPlugin(Star):
     @filter.command("修仙双修")
     async def cmd_dual_request(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.gameplay_h.handle_dual_request(event)):
-            yield r
-
-    @filter.command("修仙接受双修")
-    async def cmd_dual_accept(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.gameplay_h.handle_dual_accept(event)):
-            yield r
-
-    @filter.command("修仙拒绝双修")
-    async def cmd_dual_reject(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.gameplay_h.handle_dual_reject(event)):
             yield r
 
     @filter.command("修仙排行")

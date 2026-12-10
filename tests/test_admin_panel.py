@@ -27,7 +27,7 @@ class CommandAndPanelStaticTests(unittest.TestCase):
         self.assertNotIn("PermissionType", src, "管理功能应收口到 WebUI，不设聊天管理员指令")
 
         cmd_names = re.findall(r'@filter\.command\("([^"]+)"', src)
-        self.assertGreaterEqual(len(cmd_names), 40)
+        self.assertGreaterEqual(len(cmd_names), 30)
         self.assertEqual(len(cmd_names), len(set(cmd_names)), "存在重复注册的主指令")
         for name in cmd_names:
             self.assertTrue(name.startswith("修仙"), f"指令 {name} 必须以「修仙」开头")
@@ -38,22 +38,19 @@ class CommandAndPanelStaticTests(unittest.TestCase):
         self.assertNotIn("修仙拒绝", cmd_names)
         for must_have in (
             "修仙除虫",
-            "修仙铲除",
             "修仙锁定",
             "修仙解锁",
             "修仙商店",
             "修仙背包",
-            "修仙搜索",
             "修仙使用",
-            "修仙灵草",
             "修仙出售",
-            "修仙接受双修",
-            "修仙拒绝双修",
         ):
             self.assertIn(must_have, cmd_names)
         for removed in ("修仙重开", "修仙丹阁", "修仙器阁", "修仙百宝阁", "修仙储物戒", "修仙搜物",
                         "修仙丹药信息", "修仙锁草", "修仙解草", "修仙切磋", "修仙丹药", "修仙服丹",
-                        "修仙装备", "修仙装备栏", "修仙换戒", "修仙服用灵草", "修仙买种子", "修仙出售灵草"):
+                        "修仙装备", "修仙装备栏", "修仙换戒", "修仙服用灵草", "修仙买种子", "修仙出售灵草",
+                        "修仙历练状态", "修仙历练结算", "修仙取消历练", "修仙接受双修", "修仙拒绝双修",
+                        "修仙铲除", "修仙开垦灵田", "修仙改良灵土", "修仙种子", "修仙突破信息", "修仙灵草"):
             self.assertNotIn(removed, cmd_names)
         # 确认已删子系统未残留指令
         forbidden = ["宗门", "世界Boss", "Boss", "传承", "悬赏", "银行", "贷款", "灵眼", "洞天", "探索秘境"]

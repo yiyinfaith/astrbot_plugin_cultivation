@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import TYPE_CHECKING, Optional
 
 from astrbot.api import logger
@@ -9,6 +10,7 @@ from astrbot.api.message_components import Image as MessageImage
 from astrbot.api.message_components import Plain
 
 from ..draw import render_farm_image_bytes
+from ..models import UserStatus
 from ..utils.common import (
     extract_target_user_id,
     get_command_args,
@@ -50,7 +52,22 @@ class GameplayHandlers:
             yield event.plain_result("请先发送「修仙注册」踏入仙途。")
             return
 
-        if not args:
+        sub = args[0] if args else ""
+        if sub in ("取消", "撤回"):
+            _, msg = await self.p.adventure_mgr.cancel_adventure(uid)
+            yield event.plain_result(msg)
+            return
+        cd = await self.p.db.get_user_cd(uid)
+        adventuring = cd.type == UserStatus.ADVENTURING
+        if adventuring and (not args or sub in ("状态", "结算", "进度")):
+            # 在途：到点直接结算，未到点显示进度
+            if cd.scheduled_time <= int(time.time()):
+                _, msg = await self.p.adventure_mgr.finish_adventure(uid)
+            else:
+                msg = await self.p.adventure_mgr.get_status(uid) + "\n（到点后再发「修仙历练」即可结算，「修仙历练 取消」可中途撤回）"
+            yield event.plain_result(msg)
+            return
+        if not args or sub in ("状态", "结算", "进度"):
             yield event.plain_result(self.p.adventure_mgr.format_overview(player))
             return
 
@@ -70,25 +87,20 @@ class GameplayHandlers:
         _, msg = await self.p.adventure_mgr.start_adventure(uid, map_q, dur_q)
         yield event.plain_result(msg)
 
-    async def handle_adventure_status(self, event):
-        uid = str(event.get_sender_id())
-        yield event.plain_result(await self.p.adventure_mgr.get_status(uid))
-
-    async def handle_adventure_finish(self, event):
-        uid = str(event.get_sender_id())
-        _, msg = await self.p.adventure_mgr.finish_adventure(uid)
-        yield event.plain_result(msg)
-
-    async def handle_adventure_cancel(self, event):
-        uid = str(event.get_sender_id())
-        _, msg = await self.p.adventure_mgr.cancel_adventure(uid)
-        yield event.plain_result(msg)
-
-    # ==================== 独立灵田（QQ农场偷菜 + 2.5D 土地图） ====================
-
     async def handle_farm_view(self, event):
         uid = str(event.get_sender_id())
         args = get_command_args(event)
+        sub = args[0] if args else ""
+        if sub in ("开垦", "扩建"):
+            ok, msg = await self.p.farm_mgr.unlock_plot(uid)
+            async for r in self._reply_with_farm_image(event, msg, uid if ok else None):
+                yield r
+            return
+        if sub in ("改良", "升级"):
+            ok, msg = await self.p.farm_mgr.upgrade_soil(uid)
+            async for r in self._reply_with_farm_image(event, msg, uid if ok else None):
+                yield r
+            return
         target_id = extract_target_user_id(event, args)
         owner_id = str(target_id or uid)
         is_self = owner_id == uid
@@ -110,14 +122,6 @@ class GameplayHandlers:
             logger.warning(f"[修仙世界] 灵田土地图渲染失败，降级纯文本: {exc}")
             yield event.plain_result(await self.p.farm_mgr.format_farm_view(uid, target_id))
 
-    async def handle_seed_shop(self, event):
-        uid = str(event.get_sender_id())
-        player = await self.p.db.get_player(uid)
-        if not player:
-            yield event.plain_result("请先发送「修仙注册」踏入仙途。")
-            return
-        yield event.plain_result(self.p.farm_mgr.format_seed_shop(player))
-
     async def handle_plant(self, event):
         uid = str(event.get_sender_id())
         args = get_command_args(event)
@@ -133,9 +137,21 @@ class GameplayHandlers:
             yield r
 
     async def handle_harvest(self, event):
+        """一键打理自家灵田：先除虫（避免减产），再收成熟灵草，最后铲掉枯萎地，各项奖励照发。"""
         uid = str(event.get_sender_id())
-        ok, msg = await self.p.farm_mgr.harvest_all(uid)
-        async for r in self._reply_with_farm_image(event, msg, uid if ok else None):
+        done, fails = [], []
+        for step in (
+            lambda: self.p.farm_mgr.clear_pests(uid, None),
+            lambda: self.p.farm_mgr.harvest_all(uid),
+            lambda: self.p.farm_mgr.shovel_withered(uid),
+        ):
+            ok, msg = await step()
+            (done if ok else fails).append(msg)
+        if done:
+            text = "\n\n".join(done)
+        else:
+            text = fails[1] if len(fails) > 1 else (fails[0] if fails else "灵田暂无可打理的地块。")
+        async for r in self._reply_with_farm_image(event, text, uid if done else None):
             yield r
 
     async def handle_clear_pests(self, event):
@@ -145,24 +161,6 @@ class GameplayHandlers:
         owner_id = str(target_id or uid)
         ok, msg = await self.p.farm_mgr.clear_pests(uid, target_id)
         async for r in self._reply_with_farm_image(event, msg, owner_id if ok else None):
-            yield r
-
-    async def handle_shovel(self, event):
-        uid = str(event.get_sender_id())
-        ok, msg = await self.p.farm_mgr.shovel_withered(uid)
-        async for r in self._reply_with_farm_image(event, msg, uid if ok else None):
-            yield r
-
-    async def handle_unlock_plot(self, event):
-        uid = str(event.get_sender_id())
-        ok, msg = await self.p.farm_mgr.unlock_plot(uid)
-        async for r in self._reply_with_farm_image(event, msg, uid if ok else None):
-            yield r
-
-    async def handle_upgrade_soil(self, event):
-        uid = str(event.get_sender_id())
-        ok, msg = await self.p.farm_mgr.upgrade_soil(uid)
-        async for r in self._reply_with_farm_image(event, msg, uid if ok else None):
             yield r
 
     async def handle_water(self, event):
@@ -186,10 +184,6 @@ class GameplayHandlers:
         ok, msg = await self.p.farm_mgr.steal_from_friend(uid, target_id)
         async for r in self._reply_with_farm_image(event, msg, target_id if ok else None):
             yield r
-
-    async def handle_herb_list(self, event):
-        uid = str(event.get_sender_id())
-        yield event.plain_result(await self.p.farm_mgr.format_herb_inventory(uid))
 
     async def handle_eat_herb(self, event):
         uid = str(event.get_sender_id())
@@ -217,21 +211,20 @@ class GameplayHandlers:
     async def handle_dual_request(self, event):
         uid = str(event.get_sender_id())
         args = get_command_args(event)
+        sub = args[0] if args else ""
+        if sub in ("接受", "同意"):
+            _, msg = await self.p.dual_mgr.accept_request(uid)
+            yield event.plain_result(msg)
+            return
+        if sub in ("拒绝", "婉拒"):
+            _, msg = await self.p.dual_mgr.reject_request(uid)
+            yield event.plain_result(msg)
+            return
         target_id = extract_target_user_id(event, args)
         if not target_id:
-            yield event.plain_result("用法：修仙双修 @道友")
+            yield event.plain_result("用法：修仙双修 @道友（发起邀请）｜修仙双修 接受｜修仙双修 拒绝")
             return
         _, msg = await self.p.dual_mgr.send_request(uid, target_id)
-        yield event.plain_result(msg)
-
-    async def handle_dual_accept(self, event):
-        uid = str(event.get_sender_id())
-        _, msg = await self.p.dual_mgr.accept_request(uid)
-        yield event.plain_result(msg)
-
-    async def handle_dual_reject(self, event):
-        uid = str(event.get_sender_id())
-        _, msg = await self.p.dual_mgr.reject_request(uid)
         yield event.plain_result(msg)
 
     async def handle_ranking(self, event):

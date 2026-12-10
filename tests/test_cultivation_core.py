@@ -233,7 +233,6 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
             ok_h, hmsg = await fm.harvest_all("f1")
         self.assertTrue(ok_h, hmsg)
         self.assertIn("变异", hmsg)
-        self.assertIn("枯萎", hmsg)
 
         plots_withered = await self.plugin.db.get_farm_plots("f1")
         self.assertTrue(all(pl.is_withered for pl in plots_withered))
@@ -301,8 +300,8 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.plugin.ring_mgr.add_item(f1_now, "青铜剑", 1)
         self.plugin.ring_mgr.add_item(f1_now, "青灵草", 3)
         await self.plugin.db.update_player(f1_now)
-        herb_view = await run_cmd(self.plugin.cmd_herb_list(FakeEvent("f1", "修仙灵草")))
-        self.assertIn("灵草仓库", herb_view[0])
+        herb_view = await run_cmd(self.plugin.cmd_storage_ring(FakeEvent("f1", "修仙背包 灵草")))
+        self.assertIn("灵草估值", herb_view[0])
         gold_before_rec = (await self.plugin.db.get_player("f1")).gold
         sell_eq = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("f1", "修仙出售 青铜剑 1")))
         self.assertIn("坊市回收", sell_eq[0])
@@ -488,7 +487,7 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         # 使用 AstrBot At 组件发起双修与接受
         r1 = await run_cmd(self.plugin.cmd_dual_request(FakeEvent("c1", "修仙双修", at_ids=["c2"])))
         self.assertIn("发出双修邀请", r1[0])
-        r2 = await run_cmd(self.plugin.cmd_dual_accept(FakeEvent("c2", "修仙接受双修")))
+        r2 = await run_cmd(self.plugin.cmd_dual_request(FakeEvent("c2", "修仙双修 接受")))
         self.assertIn("双修圆满", r2[0])
 
         # 决斗

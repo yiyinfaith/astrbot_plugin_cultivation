@@ -29,7 +29,7 @@ class AlchemyManager:
         recipes = self.config_manager.alchemy_recipes
         if not recipes:
             return "当前暂无可用丹方。"
-        lines = ["🔥 【丹道配方一览】", "用法：修仙炼丹 <丹药名或编号> [炼制次数]", ""]
+        lines = ["🔥 【丹道配方一览】", "用法：修仙炼丹 <丹药名或编号> [炼制次数]｜修仙物品信息 <丹药名> 看单张丹方", ""]
         for r in recipes:
             req_lv = int(r.get("level_required", 0))
             req_name = self.config_manager.get_level_name(req_lv, player.cultivation_type)
@@ -42,6 +42,20 @@ class AlchemyManager:
                 f"   配方：{mats}"
             )
         return "\n".join(lines)
+
+    def recipe_for(self, pill_name: str) -> Optional[Dict[str, Any]]:
+        return next((r for r in self.config_manager.alchemy_recipes if r.get("name") == pill_name), None)
+
+    def recipes_using(self, material: str) -> List[str]:
+        return [r["name"] for r in self.config_manager.alchemy_recipes if material in r.get("materials", {})]
+
+    def format_recipe_line(self, r: Dict[str, Any], player: Optional[Player]) -> str:
+        req_lv = int(r.get("level_required", 0))
+        req_name = self.config_manager.get_level_name(req_lv)
+        mats = " + ".join(f"{k}×{v}" for k, v in r.get("materials", {}).items())
+        out_cnt = int(r.get("output_count", 1))
+        lock = "" if player is None else ("✅" if player.level_index >= req_lv else f"🔒需{req_name}")
+        return f"丹方：{mats}｜一炉 {out_cnt} 颗｜成功率 {r['success_rate']}%｜炼制境界 {req_name if req_lv else '不限'} {lock}".rstrip()
 
     def _find_recipe(self, query: str) -> Optional[Dict[str, Any]]:
         q = query.strip()
@@ -58,7 +72,7 @@ class AlchemyManager:
                 return False, "请先发送「修仙注册」踏入仙途。"
             recipe = self._find_recipe(recipe_query)
             if not recipe:
-                return False, f"未找到丹方「{recipe_query}」，请发送「修仙丹方」查看。"
+                return False, f"未找到丹方「{recipe_query}」，请发送「修仙物品信息 丹方」查看。"
 
             req_lv = int(recipe.get("level_required", 0))
             if player.level_index < req_lv:

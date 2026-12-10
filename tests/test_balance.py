@@ -307,6 +307,49 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
         for word in ("全服第", "灵石", "当前", "【装备】", "背包：灵玉背包", "【今日】", "【冷却】", "【灵田】"):
             self.assertIn(word, r[0])
 
+    async def test_merged_adventure_dual_farm_and_status(self):
+        await self._new("mx1")
+        adv = self.plugin.adventure_mgr
+        r = await run_cmd(self.plugin.cmd_adventure(FakeEvent("mx1", "修仙历练 青云山麓 短途")))
+        r = await run_cmd(self.plugin.cmd_adventure(FakeEvent("mx1", "修仙历练")))
+        self.assertIn("到点后再发", r[0])
+        r = await run_cmd(self.plugin.cmd_adventure(FakeEvent("mx1", "修仙历练 取消")))
+        self.assertTrue(any(w in r[0] for w in ("撤", "取消")))
+        await run_cmd(self.plugin.cmd_adventure(FakeEvent("mx1", "修仙历练 青云山麓 短途")))
+        cd = await self.plugin.db.get_user_cd("mx1")
+        await self.plugin.db.set_user_cd("mx1", cd.type, int(time.time()) - 5, cd.extra_data)
+        with patch("random.random", return_value=0.99):
+            r = await run_cmd(self.plugin.cmd_adventure(FakeEvent("mx1", "修仙历练")))
+        self.assertIn("修为 +", r[0])
+        self.assertEqual((await self.plugin.db.get_user_cd("mx1")).type, 0)
+        self.assertIsNotNone(adv)
+
+        # 灵田开垦 / 改良
+        p = await self.plugin.db.get_player("mx1")
+        p.gold = 10**9
+        p.level_index = 30
+        await self.plugin.db.update_player(p)
+        r = await run_cmd(self.plugin.cmd_farm_view(FakeEvent("mx1", "修仙灵田 开垦")))
+        self.assertTrue((await self.plugin.db.get_or_create_farm_profile("mx1", 2)).unlocked_plots >= 3, r)
+        await run_cmd(self.plugin.cmd_farm_view(FakeEvent("mx1", "修仙灵田 改良")))
+        self.assertGreaterEqual((await self.plugin.db.get_or_create_farm_profile("mx1", 2)).soil_level, 2)
+
+        # 一键收获：收成熟 + 自动翻土
+        await self.plugin.farm_mgr.plant_seed("mx1", "青灵草种", 1)
+        for pl in await self.plugin.db.get_farm_plots("mx1"):
+            pl.mature_time = int(time.time()) - 1
+            await self.plugin.db.save_farm_plot(pl)
+        await run_cmd(self.plugin.cmd_harvest(FakeEvent("mx1", "修仙收获")))
+        self.assertEqual(len(await self.plugin.db.get_farm_plots("mx1")), 0)
+
+        # 状态含突破信息
+        p = await self.plugin.db.get_player("mx1")
+        p.level_index = 3
+        await self.plugin.db.update_player(p)
+        r = await run_cmd(self.plugin.cmd_status(FakeEvent("mx1", "修仙状态")))
+        self.assertIn("突破：", r[0])
+        self.assertIn("成功率", r[0])
+
     async def test_ring_names_migrate_to_backpack(self):
         await self._new("mg1")
         conn = self.plugin.db._require_conn()
@@ -348,8 +391,19 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("丹药区", r[0])
         r = await run_cmd(self.plugin.cmd_storage_ring(FakeEvent("ii1", "修仙背包")))
         self.assertIn("的背包", r[0])
-        r = await run_cmd(self.plugin.cmd_search(FakeEvent("ii1", "修仙搜索 青灵")))
+        r = await run_cmd(self.plugin.cmd_storage_ring(FakeEvent("ii1", "修仙背包 青灵")))
         self.assertIn("青灵草种", r[0])
+        r = await run_cmd(self.plugin.cmd_storage_ring(FakeEvent("ii1", "修仙背包 种子")))
+        self.assertIn("青灵草种", r[0])
+        r = await run_cmd(self.plugin.cmd_item_info(FakeEvent("ii1", "修仙物品信息 炼气丹")))
+        self.assertIn("丹方：青灵草×2", r[0])
+        r = await run_cmd(self.plugin.cmd_item_info(FakeEvent("ii1", "修仙物品信息 青灵草")))
+        self.assertIn("可炼制", r[0])
+        r = await run_cmd(self.plugin.cmd_shop(FakeEvent("ii1", "修仙商店")))
+        self.assertIn("〔种子区〕", r[0])
+        r = await run_cmd(self.plugin.cmd_shop(FakeEvent("ii1", "修仙商店 种子")))
+        self.assertIn("青灵草种", r[0])
+        self.assertNotIn("〔丹药区〕", r[0])
         for gone in ("cmd_rebirth", "cmd_pill_info", "cmd_pill_pavilion", "cmd_lock_herb"):
             self.assertFalse(hasattr(self.plugin, gone))
 

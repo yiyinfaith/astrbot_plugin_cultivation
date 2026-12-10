@@ -91,17 +91,6 @@ class StorageRingManager:
         old_note = f"，换下的【{old_ring}】已收进新背包" if old_ring and old_ring != "基础背包" else ""
         return True, f"🎒 已换上【{ring_name}】，背包变为 {new_cap} 格{old_note}！"
 
-    def search_items(self, player: Player, keyword: str) -> List[Tuple[str, int, str]]:
-        kw = keyword.strip().lower()
-        results: List[Tuple[str, int, str]] = []
-        for name, cnt in player.get_storage_ring_items().items():
-            if kw in name.lower():
-                results.append((name, cnt, self.classify_item(name)))
-        for name, cnt in player.get_pills_inventory().items():
-            if kw in name.lower():
-                results.append((name, cnt, "丹药"))
-        return results
-
     def classify_item(self, item_name: str) -> str:
         if self.config_manager.get_weapon_by_name(item_name):
             return "兵器"

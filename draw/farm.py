@@ -449,7 +449,7 @@ def render_farm_image(snapshot: Dict[str, Any]) -> Image.Image:
     status_line = (
         f"成熟 {snapshot.get('mature_count', 0)}  |  生长 {snapshot.get('growing_count', 0)}  |  "
         f"枯萎 {snapshot.get('withered_count', 0)}  |  虫害 {snapshot.get('pest_total', 0)}     "
-        f"指令：修仙种植 · 修仙收获 · 修仙除虫 · 修仙铲除 · 修仙浇水 · 修仙偷菜"
+        f"指令：修仙种植 · 修仙收获 · 修仙除虫 · 修仙浇水 · 修仙偷菜"
     )
     draw.text((width // 2, (by0 + height - 14) // 2), status_line, fill=(246, 250, 255, 255), font=font_badge, anchor="mm")
 
