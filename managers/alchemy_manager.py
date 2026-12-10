@@ -25,11 +25,26 @@ class AlchemyManager:
         self.ring_manager = ring_manager
         self.pill_manager = pill_manager
 
-    def format_recipes(self, player: Player) -> str:
-        recipes = self.config_manager.alchemy_recipes
+    def format_recipes(self, player: Player, arg: str = "") -> str:
+        recipes = list(self.config_manager.alchemy_recipes)
         if not recipes:
             return "当前暂无可用丹方。"
-        lines = ["🔥 【丹道配方一览】", "用法：修仙炼丹 <丹药名或编号> [炼制次数]｜修仙物品信息 <丹药名> 看单张丹方", ""]
+        flt = ""
+        for t in (arg or "").split():
+            if t in ("可炼", "可炼制", "已解锁"):
+                flt = "可炼"
+            elif t in ("破境", "突破", "破境丹"):
+                flt = "破境"
+        if flt == "可炼":
+            recipes = [r for r in recipes if player.level_index >= int(r.get("level_required", 0))]
+        elif flt == "破境":
+            recipes = [r for r in recipes
+                       if (self.config_manager.get_pill_by_name(r["name"]) or {}).get("subtype") == "breakthrough"]
+        if not recipes:
+            return "没有符合条件的丹方。"
+        title = {"可炼": "（可炼制）", "破境": "（破境丹）"}.get(flt, "")
+        lines = [f"🔥 【丹道配方一览{title}】共 {len(recipes)} 张",
+                 "用法：修仙炼丹 <丹药名或编号> [次数]｜修仙丹方 [可炼|破境] 只看能炼的/破境丹", ""]
         for r in recipes:
             req_lv = int(r.get("level_required", 0))
             req_name = self.config_manager.get_level_name(req_lv, player.cultivation_type)

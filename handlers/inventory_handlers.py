@@ -10,7 +10,6 @@ from ..utils.common import (
     extract_target_user_id,
     format_duration,
     get_command_args,
-    parse_positive_int,
     parse_strict_positive_int,
     today_str,
 )
@@ -100,7 +99,7 @@ class InventoryHandlers:
         if not player:
             yield event.plain_result("请先发送「修仙注册」踏入仙途。")
             return
-        yield event.plain_result(self.p.alchemy_mgr.format_recipes(player))
+        yield event.plain_result(self.p.alchemy_mgr.format_recipes(player, " ".join(get_command_args(event))))
 
     async def handle_craft(self, event):
         uid = str(event.get_sender_id())
@@ -416,14 +415,7 @@ class InventoryHandlers:
         """一个背包看全部：物品、丹药与身上的装备；支持按分类或关键词筛选。"""
         uid = str(event.get_sender_id())
         args = get_command_args(event)
-        page_arg = None
-        filt = ""
-        for a in args[:2]:
-            if a.isdigit() and page_arg is None:
-                page_arg = a
-            elif not filt:
-                filt = a.strip()
-        page = parse_positive_int(page_arg, default=1, max_val=99)
+        filt = args[0].strip() if args else ""
 
         player = await self.p.db.get_player(uid)
         if not player:
@@ -443,23 +435,18 @@ class InventoryHandlers:
             kw = filt.lower()
             entries = [e for e in entries if kw in e[1].lower()]
         entries.sort(key=lambda x: (x[0] != "丹药", x[0], x[1]))
-        per_page = 24
-        total_pages = max(1, (len(entries) + per_page - 1) // per_page)
-        page = min(page, total_pages)
-        page_entries = entries[(page - 1) * per_page : page * per_page]
-        page_tag = f"｜第 {page}/{total_pages} 页" if total_pages > 1 else ""
 
         def mark(n: str) -> str:
             return f"{'🔒' if n in locked else ''}{n}"
 
         if filt:
-            title = f"🎒 【{player.user_name}的背包 · {filt}】共 {len(entries)} 种{page_tag}"
+            title = f"🎒 【{player.user_name}的背包 · {filt}】共 {len(entries)} 种"
             if not entries:
                 yield event.plain_result(f"{title}\n背包里没有{'该类' if filt in self.BAG_CATEGORIES else '匹配'}物品。")
                 return
             lines = [title]
             total_val = 0
-            for cat, name, cnt in page_entries:
+            for cat, name, cnt in entries:
                 herb = cm.get_herb_info(name)
                 if herb:
                     total_val += int(herb["sell_price"]) * cnt
@@ -474,7 +461,7 @@ class InventoryHandlers:
             return
 
         by_cat: Dict[str, List[str]] = {}
-        for cat, name, cnt in page_entries:
+        for cat, name, cnt in entries:
             by_cat.setdefault(cat, []).append(f"{mark(name)} ×{cnt}")
         grouped = [f"【{cat}】" + "、".join(vals) for cat, vals in by_cat.items()]
 
@@ -486,7 +473,7 @@ class InventoryHandlers:
             f"功法 {'、'.join(techs) if techs else '无'}",
         ]
         lines = [
-            f"🎒 【{player.user_name}的背包】{player.storage_ring}（物品 {len(items)}/{cap} 格，丹药不占格）{page_tag}",
+            f"🎒 【{player.user_name}的背包】{player.storage_ring}（物品 {len(items)}/{cap} 格，丹药不占格）",
             f"【灵石】{player.gold:,}",
             "【穿戴中】" + "｜".join(worn),
             *(grouped or ["（背包空空如也）"]),

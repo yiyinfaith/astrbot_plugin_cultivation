@@ -431,7 +431,12 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
         with patch("random.random", return_value=0.0):
             out = await run_cmd(self.plugin.cmd_end_cultivation(FakeEvent("qd1", "修仙出关")))
         self.assertIn("走火入魔", out[0])
-        self.assertLess((await self.plugin.db.get_player("qd1")).experience, 100000)
+        self.assertIn("溃散一半", out[0])
+        got = (await self.plugin.db.get_player("qd1")).experience
+        # 只损失本次所得的一半，不倒扣原有修为
+        self.assertGreater(got, 100000)
+        full = int(re.search(r"本次 ([\d,]+) 修为", out[0]).group(1).replace(",", ""))
+        self.assertEqual(got - 100000, full - int(full * 0.5))
         # 定魂护盾抵挡一次
         await run_cmd(self.plugin.cmd_start_cultivation(FakeEvent("qd1", "修仙闭关")))
         q = await self.plugin.db.get_player("qd1")
@@ -465,6 +470,115 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(p.cultivation_type, "灵修")
         self.assertFalse(hasattr(self.plugin, "cmd_spar"))
 
+
+    async def test_all_breakthrough_pills_have_obtainable_recipes(self):
+        cm = self.plugin.config_manager
+        alch = self.plugin.alchemy_mgr
+        drops = set()
+        for m in cm.adventure_config["maps"]:
+            drops |= {d["item"] for d in m["normal_drops"]} | {d["item"] for d in m["rare_drops"]}
+        herbs = set()
+        for seed in cm.farm_config.get("seeds", []):
+            herbs |= {seed.get("herb_name"), seed.get("rare_herb_name")}
+        bt = [x for x in cm.get_all_pills() if x.get("subtype") == "breakthrough"]
+        self.assertGreaterEqual(len(bt), 26)
+        for pill in bt:
+            r = alch.recipe_for(pill["name"])
+            self.assertIsNotNone(r, f"{pill['name']} 缺少丹方")
+            self.assertLess(int(r["level_required"]), int(pill["target_level_index"]))
+            for mat in r["materials"]:
+                if mat == "灵石":
+                    continue
+                ok = mat in drops or mat in herbs or cm.get_herb_info(mat) is not None
+                self.assertTrue(ok, f"{pill['name']} 的材料 {mat} 无处获得")
+        out = await run_cmd(self.plugin.cmd_recipes(FakeEvent("x", "修仙丹方")))
+        self.assertIn("请先", out[0])
+        await self._new("rc1")
+        out = await run_cmd(self.plugin.cmd_recipes(FakeEvent("rc1", "修仙丹方")))
+        self.assertIn("混元丹", out[0])
+        self.assertNotIn("页", out[0])
+        out = await run_cmd(self.plugin.cmd_recipes(FakeEvent("rc1", "修仙丹方 破境")))
+        self.assertIn("固基丹·后", out[0])
+        self.assertNotIn("炼气丹", out[0])
+        out = await run_cmd(self.plugin.cmd_recipes(FakeEvent("rc1", "修仙丹方 可炼")))
+        self.assertIn("炼气丹", out[0])
+        self.assertNotIn("混元丹", out[0])
+
+    async def test_combat_power_reduces_adventure_danger(self):
+        adv = self.plugin.adventure_mgr
+        m = adv.maps[3]
+        dur = adv.durations["long"]
+        rec = adv.recommended_power(m)
+        self.assertGreater(rec, adv.recommended_power(adv.maps[2]))
+        self.assertEqual(adv.danger_reduction(rec, m), 0.0)
+        self.assertEqual(adv.danger_reduction(rec * 3, m), 0.5)
+        self.assertAlmostEqual(adv.danger_reduction(int(rec * 1.5), m), 0.25, places=2)
+        _, base_d, _ = adv.calc_probabilities(m, dur)
+        _, half_d, _ = adv.calc_probabilities(m, dur, 0.5)
+        self.assertAlmostEqual(half_d, base_d * 0.5, places=3)
+
+        p = await self._new("cp1")
+        p.level_index = 10
+        p.magic_damage = 99999
+        await self.plugin.db.update_player(p)
+        r = await run_cmd(self.plugin.cmd_adventure(FakeEvent("cp1", "修仙历练 玄冰地宫 长途")))
+        self.assertIn("遇险率降低 50%", r[0])
+        cd = await self.plugin.db.get_user_cd("cp1")
+        self.assertEqual(cd.extra_data.get("danger_reduction"), 0.5)
+        ov = adv.format_overview(await self.plugin.db.get_player("cp1"))
+        self.assertIn("推荐战力", ov)
+
+    async def test_dual_cultivation_daily_limit(self):
+        await self._new("du1", "甲")
+        await self._new("du2", "乙")
+        for _ in range(2):
+            r = await run_cmd(self.plugin.cmd_dual_request(FakeEvent("du1", "修仙双修", at_ids=["du2"])))
+            self.assertIn("发出双修邀请", r[0])
+            r = await run_cmd(self.plugin.cmd_dual_request(FakeEvent("du2", "修仙双修 接受")))
+            self.assertIn("双修圆满", r[0])
+            for u in ("du1", "du2"):
+                await self.plugin.db.set_last_dual_time(u, 0)  # 跳过冷却，只测每日次数
+        r = await run_cmd(self.plugin.cmd_dual_request(FakeEvent("du1", "修仙双修", at_ids=["du2"])))
+        self.assertIn("今日已双修 2 次", r[0])
+        r = await run_cmd(self.plugin.cmd_status(FakeEvent("du2", "修仙状态")))
+        self.assertIn("双修 2/2", r[0])
+
+    async def test_long_output_becomes_forward_message(self):
+        from astrbot_stub import FakeNodes, FakePlain
+
+        class _Result:
+            def __init__(self, chain):
+                self.chain = chain
+
+        class QQEvent(FakeEvent):
+            def get_platform_name(self):
+                return "aiocqhttp"
+
+            def plain_result(self, text):
+                return _Result([FakePlain(text)])
+
+            def chain_result(self, chain):
+                return _Result(chain)
+
+        await self._new("fw1")
+        out = []
+        async for item in self.plugin.cmd_recipes(QQEvent("fw1", "修仙丹方")):
+            out.append(item)
+        self.assertEqual(len(out), 1)
+        nodes = out[0].chain[0]
+        self.assertIsInstance(nodes, FakeNodes)
+        self.assertGreater(len(nodes.nodes), 1)
+        joined = "\n".join(n.content[0].text for n in nodes.nodes)
+        self.assertIn("炼气丹", joined)
+        self.assertIn("混元丹", joined)
+        # 短消息照常直发
+        out = []
+        async for item in self.plugin.cmd_check_in(QQEvent("fw1", "修仙签到")):
+            out.append(item)
+        self.assertIsInstance(out[0].chain[0], FakePlain)
+        # 非 QQ 平台不转
+        r = await run_cmd(self.plugin.cmd_recipes(FakeEvent("fw1", "修仙丹方")))
+        self.assertIn("混元丹", r[0])
 
 if __name__ == "__main__":
     unittest.main()

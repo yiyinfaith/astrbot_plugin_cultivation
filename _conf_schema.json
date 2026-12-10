@@ -147,6 +147,19 @@
       }
     }
   },
+  "message": {
+    "description": "消息发送",
+    "type": "object",
+    "hint": "控制长输出的发送方式。",
+    "items": {
+      "forward_min_lines": {
+        "description": "长消息转合并转发行数",
+        "type": "int",
+        "hint": "指令的纯文本输出达到这么多行（或超过 1200 字）时，改为 QQ 合并转发一次发完，避免刷屏；仅 QQ(OneBot) 生效，填 0 关闭。",
+        "default": 20
+      }
+    }
+  },
   "spirit_root": {
     "description": "灵根权重与速率",
     "type": "object",

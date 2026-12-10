@@ -322,5 +322,275 @@
     },
     "output_count": 1,
     "success_rate": 58
+  },
+  {
+    "id": 30,
+    "name": "固基丹·中",
+    "level_required": 9,
+    "materials": {
+      "寒玉莲": 3,
+      "千年人参": 1,
+      "灵石": 4000
+    },
+    "output_count": 1,
+    "success_rate": 75
+  },
+  {
+    "id": 31,
+    "name": "固基丹·后",
+    "level_required": 10,
+    "materials": {
+      "寒玉莲": 4,
+      "玄冰之核": 1,
+      "灵石": 6000
+    },
+    "output_count": 1,
+    "success_rate": 74
+  },
+  {
+    "id": 32,
+    "name": "温丹丹·中",
+    "level_required": 12,
+    "materials": {
+      "紫云参": 3,
+      "月光粉尘": 1,
+      "玄冰玉莲": 1,
+      "灵石": 12500
+    },
+    "output_count": 1,
+    "success_rate": 70
+  },
+  {
+    "id": 33,
+    "name": "温丹丹·后",
+    "level_required": 13,
+    "materials": {
+      "紫云参": 4,
+      "玄冰之核": 2,
+      "灵石": 20000
+    },
+    "output_count": 1,
+    "success_rate": 68
+  },
+  {
+    "id": 34,
+    "name": "养婴丹·中",
+    "level_required": 15,
+    "materials": {
+      "九叶仙芝": 3,
+      "星辉晶砂": 2,
+      "紫玉龙参": 1,
+      "灵石": 40000
+    },
+    "output_count": 1,
+    "success_rate": 65
+  },
+  {
+    "id": 35,
+    "name": "养婴丹·后",
+    "level_required": 16,
+    "materials": {
+      "九叶仙芝": 4,
+      "忘川花": 2,
+      "紫玉龙参": 2,
+      "灵石": 75000
+    },
+    "output_count": 1,
+    "success_rate": 63
+  },
+  {
+    "id": 36,
+    "name": "温神丹·中",
+    "level_required": 18,
+    "materials": {
+      "龙骨髓": 3,
+      "忘川花": 3,
+      "混元仙芝": 2,
+      "灵石": 235000
+    },
+    "output_count": 1,
+    "success_rate": 60
+  },
+  {
+    "id": 37,
+    "name": "温神丹·后",
+    "level_required": 19,
+    "materials": {
+      "龙骨髓": 3,
+      "星辉晶砂": 3,
+      "混元仙芝": 2,
+      "灵石": 285000
+    },
+    "output_count": 1,
+    "success_rate": 60
+  },
+  {
+    "id": 38,
+    "name": "破虚丹·中",
+    "level_required": 21,
+    "materials": {
+      "龙骨髓": 4,
+      "星辉晶砂": 3,
+      "混元仙芝": 3,
+      "灵石": 385000
+    },
+    "output_count": 1,
+    "success_rate": 57
+  },
+  {
+    "id": 39,
+    "name": "破虚丹·后",
+    "level_required": 22,
+    "materials": {
+      "龙骨髓": 4,
+      "忘川花": 4,
+      "混元仙芝": 3,
+      "灵石": 435000
+    },
+    "output_count": 1,
+    "success_rate": 56
+  },
+  {
+    "id": 40,
+    "name": "合体丹",
+    "level_required": 23,
+    "materials": {
+      "龙骨髓": 5,
+      "星辉晶砂": 4,
+      "混元仙芝": 4,
+      "灵石": 490000
+    },
+    "output_count": 1,
+    "success_rate": 55
+  },
+  {
+    "id": 41,
+    "name": "融合丹·中",
+    "level_required": 24,
+    "materials": {
+      "龙骨髓": 6,
+      "忘川花": 5,
+      "混元仙芝": 5,
+      "灵石": 1200000
+    },
+    "output_count": 1,
+    "success_rate": 54
+  },
+  {
+    "id": 42,
+    "name": "融合丹·后",
+    "level_required": 25,
+    "materials": {
+      "龙骨髓": 6,
+      "星辉晶砂": 5,
+      "混元仙芝": 5,
+      "灵石": 1300000
+    },
+    "output_count": 1,
+    "success_rate": 53
+  },
+  {
+    "id": 43,
+    "name": "大乘丹",
+    "level_required": 26,
+    "materials": {
+      "龙骨髓": 7,
+      "忘川花": 6,
+      "混元仙芝": 6,
+      "灵石": 1450000
+    },
+    "output_count": 1,
+    "success_rate": 52
+  },
+  {
+    "id": 44,
+    "name": "悟道丹·中",
+    "level_required": 27,
+    "materials": {
+      "龙骨髓": 7,
+      "星辉晶砂": 6,
+      "混元仙芝": 6,
+      "灵石": 1600000
+    },
+    "output_count": 1,
+    "success_rate": 52
+  },
+  {
+    "id": 45,
+    "name": "悟道丹·后",
+    "level_required": 28,
+    "materials": {
+      "龙骨髓": 8,
+      "忘川花": 6,
+      "混元仙芝": 7,
+      "灵石": 1750000
+    },
+    "output_count": 1,
+    "success_rate": 51
+  },
+  {
+    "id": 46,
+    "name": "渡劫丹",
+    "level_required": 29,
+    "materials": {
+      "龙骨髓": 8,
+      "星辉晶砂": 8,
+      "混元仙芝": 8,
+      "灵石": 1900000
+    },
+    "output_count": 1,
+    "success_rate": 50
+  },
+  {
+    "id": 47,
+    "name": "地仙丹",
+    "level_required": 30,
+    "materials": {
+      "龙骨髓": 9,
+      "忘川花": 8,
+      "混元仙芝": 9,
+      "灵石": 2050000
+    },
+    "output_count": 1,
+    "success_rate": 50
+  },
+  {
+    "id": 48,
+    "name": "天仙丹",
+    "level_required": 31,
+    "materials": {
+      "龙骨髓": 9,
+      "星辉晶砂": 9,
+      "混元仙芝": 10,
+      "灵石": 2200000
+    },
+    "output_count": 1,
+    "success_rate": 50
+  },
+  {
+    "id": 49,
+    "name": "大罗金仙丹",
+    "level_required": 32,
+    "materials": {
+      "龙骨髓": 10,
+      "忘川花": 10,
+      "混元仙芝": 11,
+      "灵石": 2350000
+    },
+    "output_count": 1,
+    "success_rate": 50
+  },
+  {
+    "id": 50,
+    "name": "混元丹",
+    "level_required": 33,
+    "materials": {
+      "龙骨髓": 12,
+      "星辉晶砂": 12,
+      "混元仙芝": 12,
+      "灵石": 2550000
+    },
+    "output_count": 1,
+    "success_rate": 50
   }
 ]

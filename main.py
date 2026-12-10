@@ -25,6 +25,7 @@ from .managers.combat_manager import CombatManager
 from .managers.dual_cultivation_manager import DualCultivationManager
 from .managers.ranking_manager import RankingManager
 from .managers.spirit_farm_manager import SpiritFarmManager
+from .utils.forward import maybe_forward
 from .webui import CultivationAdminAPI
 
 PLUGIN_NAME = "astrbot_plugin_cultivation"
@@ -67,6 +68,7 @@ class CultivationPlugin(Star):
             self.ring_mgr,
             self.pill_mgr,
             self.cultivation_mgr,
+            self.equipment_mgr,
         )
         self.farm_mgr = SpiritFarmManager(
             self.db, self.config_manager, self.settings, self.ring_mgr, self.cultivation_mgr
@@ -113,7 +115,7 @@ class CultivationPlugin(Star):
             await self.db.connect()
         try:
             async for item in gen:
-                yield item
+                yield maybe_forward(event, item, self.settings.forward_min_lines)
         except OverflowError:
             yield event.plain_result("输入数值过大，请缩小后重试。")
         except Exception as exc:

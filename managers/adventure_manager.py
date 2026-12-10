@@ -17,6 +17,12 @@ from ..utils.common import format_duration
 
 DANGER_EXP_LOSS_RATIO = 0.4  # 遇险额外损失「本次行程时长 × 40%」的闭关修为
 DANGER_GOLD_LOSS_RATIO = 0.4  # 遇险额外损失「本次行程时长 × 40%」的灵石收益
+POWER_DANGER_REDUCTION_CAP = 0.5  # 战力超过地图推荐战力时，遇险率最多降低 50%（战力达推荐 2 倍封顶）
+# 推荐战力 = 一名无装备修士在地图准入境界时的基准战力（初始属性取中值 + 历次突破属性）
+_BASELINE_STATS = {
+    "max_spiritual_qi": 340, "max_blood_qi": 195, "magic_damage": 28, "physical_damage": 14,
+    "magic_defense": 16, "physical_defense": 11, "mental_power": 110,
+}
 
 
 class AdventureManager:
@@ -28,6 +34,7 @@ class AdventureManager:
         ring_manager: StorageRingManager,
         pill_manager: PillManager,
         cultivation_manager: Optional[CultivationManager] = None,
+        equipment_manager: Any = None,
     ):
         self.db = db
         self.config_manager = config_manager
@@ -35,6 +42,8 @@ class AdventureManager:
         self.ring_manager = ring_manager
         self.pill_manager = pill_manager
         self.cultivation_manager = cultivation_manager
+        self.equipment_manager = equipment_manager
+        self._rec_power_cache: Dict[int, int] = {}
 
     @property
     def maps(self) -> List[Dict[str, Any]]:
@@ -62,8 +71,41 @@ class AdventureManager:
                 return d
         return None
 
-    def calc_probabilities(self, map_cfg: Dict[str, Any], dur_cfg: Dict[str, Any]) -> Tuple[float, float, float]:
-        """返回 (奇遇率, 遇险率, 常规率)，地图越险、时间越长，奇遇与遇险概率越高。"""
+    def recommended_power(self, map_cfg: Dict[str, Any]) -> int:
+        """地图推荐战力：无装备修士刚达到地图准入境界时的基准战力。"""
+        req_lv = int(map_cfg.get("required_level", 0))
+        if req_lv in self._rec_power_cache:
+            return self._rec_power_cache[req_lv]
+        from ..core.breakthrough_manager import level_gains
+
+        stats = dict(_BASELINE_STATS)
+        levels = self.config_manager.get_level_data("灵修")
+        for i in range(1, min(req_lv, len(levels) - 1) + 1):
+            for k, v in level_gains(levels[i], "灵修").items():
+                stats[k] = stats.get(k, 0) + v
+        dummy = Player(
+            user_id="_rec", user_name="_rec", level_index=req_lv,
+            spiritual_qi=stats["max_spiritual_qi"], blood_qi=stats["max_blood_qi"], **stats,
+        )
+        power = max(1, dummy.get_combat_power([], None))
+        self._rec_power_cache[req_lv] = power
+        return power
+
+    def player_power(self, player: Player) -> int:
+        eq = self.equipment_manager.get_equipped_items(player) if self.equipment_manager else []
+        mults = self.pill_manager.get_active_multipliers(player) if self.pill_manager else None
+        return int(player.get_combat_power(eq, mults))
+
+    def danger_reduction(self, power: int, map_cfg: Dict[str, Any]) -> float:
+        """战力超出推荐战力的比例 × 50%，战力达推荐 2 倍时遇险率减半封顶。"""
+        rec = self.recommended_power(map_cfg)
+        ratio = max(0.0, min(1.0, power / rec - 1.0))
+        return round(ratio * POWER_DANGER_REDUCTION_CAP, 4)
+
+    def calc_probabilities(
+        self, map_cfg: Dict[str, Any], dur_cfg: Dict[str, Any], danger_reduction: float = 0.0
+    ) -> Tuple[float, float, float]:
+        """返回 (奇遇率, 遇险率, 常规率)，地图越险、时间越长，奇遇与遇险概率越高；战力越高遇险越少。"""
         encounter = min(
             0.60,
             float(map_cfg.get("base_encounter_rate", 0.10)) + float(dur_cfg.get("encounter_bonus", 0.0)),
@@ -76,6 +118,7 @@ class AdventureManager:
             scale = 0.90 / (encounter + danger)
             encounter *= scale
             danger *= scale
+        danger *= max(0.0, 1.0 - float(danger_reduction))
         normal = max(0.10, 1.0 - encounter - danger)
         return round(encounter, 4), round(danger, 4), round(normal, 4)
 
@@ -84,10 +127,13 @@ class AdventureManager:
             return "历练地图配置暂未就绪，请联系管理员检查配置。"
         short_d = self.durations.get("short") or next(iter(self.durations.values()))
         long_d = self.durations.get("long") or short_d
+        my_power = self.player_power(player)
         lines = [
             "🗺️ 【历练系统 · 地图与行程一览】",
             "用法：修仙历练 <地图名或编号> [短途|中途|长途]",
             "说明：地图越险、行程越长，遭遇奇遇（爆极品道具）与遇险（收益减半）的概率越高！",
+            "战力超过地图推荐战力可降低遇险率，达到推荐的 2 倍时遇险率减半。",
+            f"你的战力：{my_power:,}",
             "",
             "【行程档位】",
         ]
@@ -107,10 +153,12 @@ class AdventureManager:
             req_lv = int(m.get("required_level", 0))
             req_name = self.config_manager.get_level_name(req_lv, player.cultivation_type)
             lock = "✅" if player.level_index >= req_lv else f"🔒需{req_name}"
-            enc_s, dan_s, _ = self.calc_probabilities(m, short_d)
-            enc_l, dan_l, _ = self.calc_probabilities(m, long_d)
+            red = self.danger_reduction(my_power, m)
+            enc_s, dan_s, _ = self.calc_probabilities(m, short_d, red)
+            enc_l, dan_l, _ = self.calc_probabilities(m, long_d, red)
+            red_tag = f"｜遇险-{red:.0%}" if red > 0 else ""
             lines.append(
-                f"{m['id']}. {m['name']} [{m['danger_label']}] {lock}\n"
+                f"{m['id']}. {m['name']} [{m['danger_label']}] {lock}｜推荐战力 {self.recommended_power(m):,}{red_tag}\n"
                 f"   短途(奇遇{int(enc_s*100)}%/遇险{int(dan_s*100)}%) → 长途(奇遇{int(enc_l*100)}%/遇险{int(dan_l*100)}%)\n"
                 f"   {m['description']}"
             )
@@ -163,7 +211,14 @@ class AdventureManager:
                 int(round(int(dur_cfg["minutes"]) * 60 * self.settings.adventure_duration_scale)),
             )
             finish_at = now + actual_seconds
-            enc_p, dan_p, _ = self.calc_probabilities(map_cfg, dur_cfg)
+            power = self.player_power(player)
+            reduction = self.danger_reduction(power, map_cfg)
+            enc_p, dan_p, _ = self.calc_probabilities(map_cfg, dur_cfg, reduction)
+            rec_power = self.recommended_power(map_cfg)
+            if reduction > 0:
+                power_line = f"战力 {power:,} / 推荐 {rec_power:,}，遇险率降低 {reduction:.0%}\n"
+            else:
+                power_line = f"战力 {power:,} / 推荐 {rec_power:,}，战力未超推荐，遇险率无减免\n"
 
             await self.db.set_user_cd(
                 user_id,
@@ -175,6 +230,7 @@ class AdventureManager:
                     "duration_key": dur_cfg["key"],
                     "duration_name": dur_cfg["name"],
                     "base_minutes": int(dur_cfg["minutes"]),
+                    "danger_reduction": reduction,
                 },
             )
             player.state = "历练中"
@@ -186,6 +242,7 @@ class AdventureManager:
                     f"🧭 已启程前往【{map_cfg['name']}】进行【{dur_cfg['name']}历练】！\n"
                     f"预计耗时：{format_duration(actual_seconds)}\n"
                     f"本次概率：奇遇 {enc_p:.0%}（爆极品）｜遇险 {dan_p:.0%}（收益减半）\n"
+                    f"{power_line}"
                     f"时间到后再发「修仙历练」领取收获，中途撤退可发「修仙历练 取消」。"
                 ),
             )
@@ -244,7 +301,9 @@ class AdventureManager:
             dur_cfg = self.durations.get(extra.get("duration_key", "short")) or self.durations["short"]
             base_minutes = int(extra.get("base_minutes", dur_cfg["minutes"]))
 
-            enc_p, dan_p, _ = self.calc_probabilities(map_cfg, dur_cfg)
+            enc_p, dan_p, _ = self.calc_probabilities(
+                map_cfg, dur_cfg, float(extra.get("danger_reduction", 0.0) or 0.0)
+            )
             roll = random.random()
 
             events_pool = self.config_manager.adventure_config.get("events", {})

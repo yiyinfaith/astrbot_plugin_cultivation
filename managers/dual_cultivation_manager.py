@@ -1,4 +1,4 @@
-"""双修系统：支持邀请、接受、拒绝与 6 小时双修冷却。"""
+"""双修系统：支持邀请、接受、拒绝，6 小时冷却且每人每日最多 2 次。"""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Optional, Tuple
 
 from ..config_manager import ConfigManager
 from ..data.database import DataBase
-from ..utils.common import format_duration
+from ..utils.common import format_duration, today_str
 
 if TYPE_CHECKING:
     from ..core.cultivation_manager import CultivationManager
@@ -16,6 +16,8 @@ if TYPE_CHECKING:
 class DualCultivationManager:
     COOLDOWN_SECONDS = 6 * 3600
     REWARD_MINUTES = 120  # 双方各按自身境界获得 120 分钟闭关修为
+    DAILY_LIMIT = 2  # 每人每日最多双修 2 次（发起与接受都计入）
+    COUNTER_KEY = "dual_done"
 
     def __init__(
         self,
@@ -40,6 +42,12 @@ class DualCultivationManager:
                 return False, "请先发送「修仙注册」踏入仙途。"
             if not p2:
                 return False, "对方尚未入道，无法双修。"
+
+            day = today_str()
+            if await self.db.get_daily_counter(from_id, self.COUNTER_KEY, day) >= self.DAILY_LIMIT:
+                return False, f"你今日已双修 {self.DAILY_LIMIT} 次，明日再来。"
+            if await self.db.get_daily_counter(target_id, self.COUNTER_KEY, day) >= self.DAILY_LIMIT:
+                return False, f"道友【{p2.user_name}】今日双修次数已满，明日再约。"
 
             now = int(time.time())
             last1 = await self.db.get_last_dual_time(from_id)
@@ -66,6 +74,14 @@ class DualCultivationManager:
                 await self.db.delete_dual_request(req["id"])
                 return False, "邀请方或你的修士档案不存在。"
 
+            day = today_str()
+            if await self.db.get_daily_counter(p1.user_id, self.COUNTER_KEY, day) >= self.DAILY_LIMIT:
+                await self.db.delete_dual_request(req["id"])
+                return False, f"【{p1.user_name}】今日双修次数已满，邀请已失效。"
+            if await self.db.get_daily_counter(p2.user_id, self.COUNTER_KEY, day) >= self.DAILY_LIMIT:
+                await self.db.delete_dual_request(req["id"])
+                return False, f"你今日已双修 {self.DAILY_LIMIT} 次，明日再来。"
+
             now = int(time.time())
             if now - await self.db.get_last_dual_time(p1.user_id) < self.COOLDOWN_SECONDS:
                 await self.db.delete_dual_request(req["id"])
@@ -84,6 +100,8 @@ class DualCultivationManager:
             await self.db.update_player(p2)
             await self.db.set_last_dual_time(p1.user_id, now)
             await self.db.set_last_dual_time(p2.user_id, now)
+            await self.db.increment_daily_counter(p1.user_id, self.COUNTER_KEY, day)
+            await self.db.increment_daily_counter(p2.user_id, self.COUNTER_KEY, day)
             await self.db.delete_dual_request(req["id"])
 
             return (

@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 
 QI_DEVIATION_CHANCE = 0.08   # 出关走火入魔概率
-QI_DEVIATION_PENALTY = 0.20  # 走火入魔额外倒扣本次应得修为的比例
+QI_DEVIATION_LOSS = 0.5  # 走火入魔损失本次闭关所得修为的比例（不额外倒扣原有修为）
 
 
 class PlayerHandlers:
@@ -60,9 +60,9 @@ class PlayerHandlers:
             "【商店、丹道与背包】",
             "• 修仙商店 [丹药|兵器|百宝|种子] / 修仙购买 <名> [数] — 商店货物与种子统一购买",
             "• 修仙使用 <名> [数] — 服丹、装备、换背包、吃灵草、种种子",
-            "• 修仙丹方 / 修仙炼丹 <丹名> [次数]",
+            "• 修仙丹方 [可炼|破境] / 修仙炼丹 <丹名> [次数]",
             "• 修仙卸下 <部位|名> — 卸下兵器、防具或功法",
-            "• 修仙背包 [分类|关键词] [页码] — 物品、丹药与身上装备一个背包看全部（如：修仙背包 灵草）",
+            "• 修仙背包 [分类|关键词] — 物品、丹药与身上装备一个背包看全部（如：修仙背包 灵草）",
             "• 修仙出售 <名|全部> [数] / 修仙丢弃 <名> [数] — 「全部」一键卖光未锁定灵草",
             "• 修仙物品信息 <名> — 查任意物品、丹药、灵草、种子（丹药附丹方）",
             "• 修仙锁定 [名] / 修仙解锁 <名> — 锁住的物品不会被出售、丢弃或赠送",
@@ -205,6 +205,7 @@ class PlayerHandlers:
         gift_used = await db.get_daily_counter(uid, "gift_send", day)
         poison_used = await db.get_daily_counter(uid, "poison_cast", day)
         pest_used = await db.get_daily_counter(uid, "pest_help", day)
+        dual_used = await db.get_daily_counter(uid, DualCultivationManager.COUNTER_KEY, day)
         today_bits = [
             f"签到 {'✅' if player.last_check_in_date == day else '❌未签'}",
             f"决斗奖励 {duel_reward}/{CombatManager.DAILY_DUEL_REWARD_LIMIT}",
@@ -214,6 +215,7 @@ class PlayerHandlers:
             f"帮除虫 {pest_used}/{st.farm_daily_pest_reward_limit}",
             f"赠送 {gift_used}/{InventoryHandlers.DAILY_GIFT_LIMIT}",
             f"施毒 {poison_used}/{InventoryHandlers.DAILY_POISON_LIMIT}",
+            f"双修 {dual_used}/{DualCultivationManager.DAILY_LIMIT}",
         ]
         cds = []
         last_duel, _ = await db.get_combat_cooldown(uid)
@@ -371,20 +373,19 @@ class PlayerHandlers:
                         technique_bonus=float(attrs.get("exp_multiplier", 0.0)),
                         pill_exp_multiplier=pill_exp_mult,
                     )
-                    # 走火入魔：8% 概率本次修为作废并倒扣 20%，定魂护盾可抵挡一次
+                    # 走火入魔：8% 概率本次所得修为溃散一半，不额外倒扣，定魂护盾可抵挡一次
                     deviation_note = ""
                     if gained > 0 and random.random() < QI_DEVIATION_CHANCE:
                         if player.has_debuff_shield:
                             player.has_debuff_shield = False
                             deviation_note = "\n🛡️ 出关时心魔骤起，幸得定魂护盾镇住神魂，修为无损！（护盾已消耗）"
                         else:
-                            penalty = min(player.experience, int(gained * QI_DEVIATION_PENALTY))
-                            player.experience -= penalty
+                            lost = int(gained * QI_DEVIATION_LOSS)
                             deviation_note = (
-                                f"\n😵 走火入魔！本次 {gained:,} 修为尽数溃散，并倒扣 {penalty:,} 修为"
-                                f"（当前 {player.experience:,}）。服用定魂丹可抵挡一次。"
+                                f"\n😵 走火入魔！本次 {gained:,} 修为溃散一半，损失 {lost:,}，"
+                                f"保住 {gained - lost:,}。服用定魂丹可抵挡一次。"
                             )
-                            gained = 0
+                            gained -= lost
                     player.experience += gained
                     player.state = "空闲"
                     player.cultivation_start_time = 0

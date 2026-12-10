@@ -23,6 +23,18 @@ class FakePlain:
         return self.text
 
 
+class FakeNode:
+    def __init__(self, content: List[Any], uin: str = "0", name: str = ""):
+        self.content = list(content)
+        self.uin = uin
+        self.name = name
+
+
+class FakeNodes:
+    def __init__(self, nodes: List[Any]):
+        self.nodes = list(nodes)
+
+
 class FakeImage:
     def __init__(self, data: bytes):
         self.data = data
@@ -137,6 +149,8 @@ def install_astrbot_stub(data_root: Path) -> None:
     comp_mod.At = FakeAt
     comp_mod.Image = FakeImage
     comp_mod.Plain = FakePlain
+    comp_mod.Node = FakeNode
+    comp_mod.Nodes = FakeNodes
 
     sys.modules["astrbot"] = astrbot
     sys.modules["astrbot.api"] = api

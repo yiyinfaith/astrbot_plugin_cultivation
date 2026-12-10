@@ -69,6 +69,9 @@ class GameSettings:
     farm_daily_pest_reward_limit: int = 10
     farm_steal_fail_rate: float = 0.25
 
+    # message
+    forward_min_lines: int = 20  # 纯文本输出达到该行数（或超过 1200 字）时改为合并转发，0 关闭
+
     # spirit_root weights
     spirit_root_weights: Dict[str, int] = field(
         default_factory=lambda: {
@@ -91,6 +94,7 @@ class GameSettings:
         adv = cfg.get("adventure") if isinstance(cfg.get("adventure"), dict) else {}
         farm = cfg.get("farm") if isinstance(cfg.get("farm"), dict) else {}
         root = cfg.get("spirit_root") if isinstance(cfg.get("spirit_root"), dict) else {}
+        msg = cfg.get("message") if isinstance(cfg.get("message"), dict) else {}
 
         gold_min = _parse_int(cult.get("check_in_gold_min", 100), 100, 1, 1_000_000)
         gold_max = _parse_int(cult.get("check_in_gold_max", 500), 500, 1, 10_000_000)
@@ -147,6 +151,7 @@ class GameSettings:
             farm_daily_steal_limit=_parse_int(farm.get("daily_steal_limit", 8), 8, 1, 100),
             farm_daily_pest_reward_limit=_parse_int(farm.get("daily_pest_reward_limit", 10), 10, 0, 100),
             farm_steal_fail_rate=_parse_float(farm.get("steal_fail_rate", 0.25), 0.25, 0.0, 0.95),
+            forward_min_lines=_parse_int(msg.get("forward_min_lines", 20), 20, 0, 1000),
             spirit_root_weights=weights,
         )
 
