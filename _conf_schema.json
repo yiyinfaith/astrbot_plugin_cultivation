@@ -2,50 +2,165 @@
   "cultivation": {
     "description": "修炼与突破",
     "type": "object",
-    "hint": "控制新修士起步资源、每日签到、闭关增速和破境风险。",
+    "hint": "新修士起步资源、签到、闭关计息、走火入魔、破境与飞升。",
     "items": {
       "initial_gold": {
         "description": "初始灵石",
         "type": "int",
-        "hint": "新修士首次入道时自动赠送的灵石数量。",
+        "hint": "新修士入道时赠送的灵石。",
         "default": 500
       },
       "base_exp_per_minute": {
-        "description": "闭关基础修为/分钟",
+        "description": "闭关修为倍率基准",
         "type": "int",
-        "hint": "炼气初期每分钟闭关可获得的基础修为，会随灵根和心法倍率放大。",
+        "hint": "100 为默认节奏；200 代表所有按闭关折算的修为翻倍（闭关、签到、双修、历练等）。",
         "default": 100
       },
       "check_in_gold_min": {
         "description": "签到最少灵石",
         "type": "int",
-        "hint": "炼气期每日签到随机灵石的下限，境界越高按当阶收入等比放大。",
+        "hint": "炼气期签到随机灵石下限，境界越高按当阶收入等比放大。",
         "default": 100
       },
       "check_in_gold_max": {
         "description": "签到最多灵石",
         "type": "int",
-        "hint": "炼气期每日签到随机灵石的上限，境界越高按当阶收入等比放大。",
+        "hint": "炼气期签到随机灵石上限，填得比下限小时按下限算。",
         "default": 500
       },
-      "breakthrough_death_min": {
-        "description": "破境陨落最低概率",
+      "check_in_exp_minutes": {
+        "description": "签到修为（分钟）",
         "type": "float",
-        "hint": "突破失败时最低陨落概率（例如 0.01 代表 1%）。",
+        "hint": "签到获得相当于当前境界闭关多少分钟的修为。",
+        "default": 60
+      },
+      "max_cultivation_base_minutes": {
+        "description": "闭关计息基础上限（分钟）",
+        "type": "int",
+        "hint": "一次闭关最多计入多少分钟修为（炼气一层时）。",
+        "default": 360
+      },
+      "max_cultivation_per_level_minutes": {
+        "description": "闭关计息每层增加（分钟）",
+        "type": "int",
+        "hint": "境界每高一层，闭关计息上限增加多少分钟。",
+        "default": 30
+      },
+      "max_cultivation_cap_minutes": {
+        "description": "闭关计息封顶（分钟）",
+        "type": "int",
+        "hint": "无论境界多高，一次闭关最多计入的分钟数。",
+        "default": 1440
+      },
+      "qi_deviation_chance": {
+        "description": "走火入魔概率",
+        "type": "float",
+        "hint": "出关时走火入魔的概率（0.08 代表 8%），定魂丹护盾可抵挡一次。",
+        "default": 0.08
+      },
+      "qi_deviation_loss": {
+        "description": "走火入魔损失比例",
+        "type": "float",
+        "hint": "走火入魔时损失本次闭关所得修为的比例（0.5 代表一半），不会倒扣原有修为。",
+        "default": 0.5
+      },
+      "breakthrough_death_min": {
+        "description": "跌境最低概率",
+        "type": "float",
+        "hint": "突破失败后跌落一个境界的最低概率（0.01 代表 1%）。",
         "default": 0.01
       },
       "breakthrough_death_max": {
-        "description": "破境陨落最高概率",
+        "description": "跌境最高概率",
         "type": "float",
-        "hint": "突破失败时最高陨落概率（例如 0.1 代表 10%）。",
+        "hint": "突破失败后跌落一个境界的最高概率，每次在上下限之间随机。",
         "default": 0.1
+      },
+      "breakthrough_fail_exp_loss": {
+        "description": "突破失败修为损失",
+        "type": "float",
+        "hint": "突破失败时损失当前修为的比例（0.1 代表 10%）。",
+        "default": 0.1
+      },
+      "breakthrough_fail_pity_step": {
+        "description": "失败悟道加成（%）",
+        "type": "int",
+        "hint": "每次突破失败，下次突破成功率增加多少个百分点。",
+        "default": 5
+      },
+      "pity_cap_max": {
+        "description": "悟道保底上限（%）",
+        "type": "int",
+        "hint": "化神前，失败悟道与稀有灵草累计的成功率加成上限。",
+        "default": 45
+      },
+      "pity_cap_min": {
+        "description": "悟道保底最低上限（%）",
+        "type": "int",
+        "hint": "化神后保底上限每层降 1.25 个百分点，最低降到这里。",
+        "default": 25
+      },
+      "ascension_attr_bonus": {
+        "description": "飞升每转属性加成",
+        "type": "float",
+        "hint": "每飞升一转，永久全属性增加的比例（0.1 代表 10%）。",
+        "default": 0.1
+      },
+      "ascension_bonus_cap": {
+        "description": "飞升加成最多计几转",
+        "type": "int",
+        "hint": "超过这个转数后飞升不再增加属性。",
+        "default": 10
+      },
+      "max_techniques": {
+        "description": "辅修功法槽位",
+        "type": "int",
+        "hint": "每人最多同时装备几本辅修功法，装满后再装会替换最早的一本。",
+        "default": 3
+      }
+    }
+  },
+  "pill": {
+    "description": "丹药与炼丹",
+    "type": "object",
+    "hint": "永久属性丹的服用上限与递减、炼丹批量与成功率。",
+    "items": {
+      "permanent_max_doses": {
+        "description": "永久属性丹服用上限",
+        "type": "int",
+        "hint": "每种永久属性丹最多能吃几颗（丹药自己写了上限的以丹药为准）。",
+        "default": 5
+      },
+      "dose_decay": {
+        "description": "永久属性丹逐颗药效",
+        "type": "string",
+        "hint": "第 1、2、3… 颗的药效比例，用逗号分隔；超出部分按最后一个数算。",
+        "default": "1.0,0.8,0.6,0.4,0.2"
+      },
+      "craft_max_batch": {
+        "description": "炼丹单次最多炉数",
+        "type": "int",
+        "hint": "「修仙炼丹 <丹名> <次数>」一次最多连炼几炉。",
+        "default": 20
+      },
+      "craft_success_cap": {
+        "description": "炼丹成功率上限（%）",
+        "type": "int",
+        "hint": "境界超过丹方要求后成功率会提高，但不会超过这个值。",
+        "default": 96
+      },
+      "craft_level_bonus": {
+        "description": "超境界炼丹加成（%）",
+        "type": "int",
+        "hint": "境界每高出丹方要求一层，成功率增加多少个百分点。",
+        "default": 1
       }
     }
   },
   "shop": {
-    "description": "商店",
+    "description": "商店与回收",
     "type": "object",
-    "hint": "控制修仙商店丹药区、兵器区、百宝区的刷新周期、货架数量和浮动折扣。",
+    "hint": "商店刷新、货架数量与库存、折扣、每人限购与物品回收价。",
     "items": {
       "refresh_hours": {
         "description": "刷新周期（小时）",
@@ -68,7 +183,7 @@
       "treasure_count": {
         "description": "百宝区商品数量",
         "type": "int",
-        "hint": "每次刷新百宝区上架的防具/功法/背包种类数。",
+        "hint": "每次刷新百宝区上架的防具/功法/背包/材料种类数。",
         "default": 15
       },
       "discount_min": {
@@ -82,81 +197,358 @@
         "type": "float",
         "hint": "商店随机溢价上限（1.2 代表 1.2 倍原价）。",
         "default": 1.2
+      },
+      "pill_stock_min": {
+        "description": "丹药库存下限",
+        "type": "int",
+        "hint": "丹药区每件商品刷新时的最少库存。",
+        "default": 2
+      },
+      "pill_stock_max": {
+        "description": "丹药库存上限",
+        "type": "int",
+        "hint": "丹药区每件商品刷新时的最多库存。",
+        "default": 8
+      },
+      "other_stock_min": {
+        "description": "其他库存下限",
+        "type": "int",
+        "hint": "兵器区、百宝区每件商品刷新时的最少库存。",
+        "default": 1
+      },
+      "other_stock_max": {
+        "description": "其他库存上限",
+        "type": "int",
+        "hint": "兵器区、百宝区每件商品刷新时的最多库存。",
+        "default": 3
+      },
+      "limit_consumable": {
+        "description": "丹药/材料每人限购",
+        "type": "int",
+        "hint": "每轮货架刷新内，每人每种丹药或材料最多买几件。",
+        "default": 3
+      },
+      "limit_other": {
+        "description": "其他商品每人限购",
+        "type": "int",
+        "hint": "每轮货架刷新内，每人每件兵器、防具、功法、背包最多买几件。",
+        "default": 1
+      },
+      "sell_ratio": {
+        "description": "回收价比例",
+        "type": "float",
+        "hint": "丹药、装备、材料按参考价的多少回收，种子按种子铺价的多少回收；最高 0.5，防止低买高卖。",
+        "default": 0.5
+      },
+      "sell_min_price": {
+        "description": "最低回收价",
+        "type": "int",
+        "hint": "回收单价不低于这个数（但始终低于商店最低售价）；灵草按坊市全价，不受影响。",
+        "default": 20
       }
     }
   },
   "adventure": {
     "description": "历练系统",
     "type": "object",
-    "hint": "统一挂机历练系统的收益与冷却倍率，地图越险、行程越长，奇遇与遇险概率越高。",
+    "hint": "历练收益与耗时、遇险损失、战力减免遇险。",
     "items": {
       "reward_multiplier": {
         "description": "历练收益倍率",
         "type": "float",
-        "hint": "全局放大或缩小历练获得的修为和灵石（1.0 为默认平衡值）。",
+        "hint": "全局放大或缩小历练获得的修为和灵石（1.0 为默认）。",
         "default": 1.0
       },
       "duration_scale": {
         "description": "历练耗时倍率",
         "type": "float",
-        "hint": "缩短或拉长短/中/长途历练时间（例如 0.5 代表时间减半，测试或快节奏群适用）。",
+        "hint": "缩短或拉长历练时间（0.5 代表时间减半）。",
         "default": 1.0
       },
       "cooldown_minutes": {
         "description": "历练休整冷却（分钟）",
         "type": "int",
-        "hint": "完成一次历练后需要休整多少分钟才能再次出发（0 表示无冷却）。",
+        "hint": "完成一次历练后多久才能再次出发（0 表示无冷却）。",
         "default": 5
+      },
+      "danger_exp_loss_ratio": {
+        "description": "遇险修为损失",
+        "type": "float",
+        "hint": "遇险时额外损失「行程分钟数 × 该比例」的闭关修为（0.4 代表 40%）。",
+        "default": 0.4
+      },
+      "danger_gold_loss_ratio": {
+        "description": "遇险灵石损失",
+        "type": "float",
+        "hint": "遇险时额外损失「行程分钟数 × 该比例」的灵石收入。",
+        "default": 0.4
+      },
+      "danger_drop_chance": {
+        "description": "遇险掉落概率",
+        "type": "float",
+        "hint": "遇险时仍能带回一件常规战利品的概率。",
+        "default": 0.25
+      },
+      "power_reduction_cap": {
+        "description": "战力减险上限",
+        "type": "float",
+        "hint": "战力超过地图推荐战力时，遇险率最多降低的比例（0.5 代表减半，0 关闭）。",
+        "default": 0.5
+      },
+      "power_full_ratio": {
+        "description": "战力减险封顶倍数",
+        "type": "float",
+        "hint": "战力达到推荐战力的几倍时，遇险减免达到上限。",
+        "default": 2.0
       }
     }
   },
   "farm": {
     "description": "随身灵田",
     "type": "object",
-    "hint": "独立随身药园的浇水、偷菜和生长节奏参数。",
+    "hint": "生长速度、浇水/除虫/偷菜的次数与奖励、虫害。",
     "items": {
       "growth_speed_multiplier": {
         "description": "灵田生长速度倍率",
         "type": "float",
-        "hint": "放大灵草成熟速度（1.0 为默认，2.0 代表成熟时间缩短一半）。",
+        "hint": "放大灵草成熟速度（2.0 代表成熟时间缩短一半）。",
         "default": 1.0
       },
       "daily_water_limit": {
         "description": "每日浇水得奖上限",
         "type": "int",
-        "hint": "每天帮群友浇水最多可领取多少次修为和灵石答谢。",
+        "hint": "每天帮群友浇水最多领几次答谢，超出后仍可浇水但无奖励。",
         "default": 10
       },
       "daily_steal_limit": {
-        "description": "每日偷菜次数上限",
+        "description": "每日偷菜次数",
         "type": "int",
-        "hint": "每天最多尝试偷取群友灵田多少次。",
+        "hint": "每天最多尝试偷菜几次（0 表示禁止偷菜）。",
         "default": 8
       },
       "daily_pest_reward_limit": {
         "description": "每日帮除虫得奖上限",
         "type": "int",
-        "hint": "每天帮群友除虫最多可领取多少次修为和灵石答谢，超出后仍可除虫但无奖励。",
+        "hint": "每天帮群友除虫最多领几次答谢，超出后仍可除虫但无奖励。",
         "default": 10
       },
       "steal_fail_rate": {
         "description": "偷菜被抓概率",
         "type": "float",
-        "hint": "偷菜触发护园灵犬咬伤并全群通报的基础概率（0.25 代表 25%）。",
+        "hint": "偷菜被护园灵犬咬伤并全群通报的概率（0.25 代表 25%）。",
         "default": 0.25
+      },
+      "steal_fail_gold_minutes": {
+        "description": "偷菜被抓罚款（分钟）",
+        "type": "float",
+        "hint": "被抓时赔偿相当于当前境界多少分钟历练收入的灵石。",
+        "default": 5
+      },
+      "steal_max_per_plot": {
+        "description": "每块地最多被偷几株",
+        "type": "int",
+        "hint": "一块成熟灵田最多被偷走几株。",
+        "default": 2
+      },
+      "steal_min_keep": {
+        "description": "每块地保底株数",
+        "type": "int",
+        "hint": "被偷后每块地至少给主人留下几株。",
+        "default": 1
+      },
+      "max_water_per_plot": {
+        "description": "每块地每茬最多浇水次数",
+        "type": "int",
+        "hint": "同一茬灵草最多被浇几次水（每人每茬只能浇一次）。",
+        "default": 3
+      },
+      "water_reduce_ratio": {
+        "description": "浇水缩短成熟时间",
+        "type": "float",
+        "hint": "每次浇水缩短这一茬总生长时间的比例（0.1 代表 10%）。",
+        "default": 0.1
+      },
+      "water_reward_exp_minutes": {
+        "description": "浇水答谢修为（分钟）",
+        "type": "float",
+        "hint": "帮人浇水获得相当于当前境界闭关多少分钟的修为。",
+        "default": 6
+      },
+      "water_reward_gold_minutes": {
+        "description": "浇水答谢灵石（分钟）",
+        "type": "float",
+        "hint": "帮人浇水获得相当于当前境界多少分钟历练收入的灵石。",
+        "default": 3
+      },
+      "pest_help_exp_minutes": {
+        "description": "帮除虫修为（分钟/只）",
+        "type": "float",
+        "hint": "帮人每除一只虫获得相当于闭关多少分钟的修为。",
+        "default": 2
+      },
+      "pest_help_gold_minutes": {
+        "description": "帮除虫灵石（分钟/只）",
+        "type": "float",
+        "hint": "帮人每除一只虫获得相当于多少分钟历练收入的灵石。",
+        "default": 1
+      },
+      "pest_self_exp_minutes": {
+        "description": "自家除虫修为（分钟/只）",
+        "type": "float",
+        "hint": "给自己的灵田每除一只虫获得的修为。",
+        "default": 1
+      },
+      "shovel_exp_minutes": {
+        "description": "翻土修为（分钟/块）",
+        "type": "float",
+        "hint": "收获后翻土清理每块枯萎地获得的修为。",
+        "default": 0.5
+      },
+      "pest_start_ratio": {
+        "description": "虫害开始时机",
+        "type": "float",
+        "hint": "灵草生长到总时长的多少比例后开始可能长虫（1 表示不长虫）。",
+        "default": 0.3
+      },
+      "pest_respawn_minutes": {
+        "description": "除虫后免虫时长（分钟）",
+        "type": "int",
+        "hint": "除虫后多久内不会再长虫。",
+        "default": 30
+      },
+      "pest_yield_loss": {
+        "description": "每只虫减产比例",
+        "type": "float",
+        "hint": "收获时每只没除的虫让这块地减产的比例。",
+        "default": 0.12
+      },
+      "pest_yield_floor": {
+        "description": "虫害最低产量",
+        "type": "float",
+        "hint": "虫再多，这块地的产量也不低于原产量的这个比例。",
+        "default": 0.55
+      }
+    }
+  },
+  "social": {
+    "description": "决斗、双修、赠送与施毒",
+    "type": "object",
+    "hint": "社交玩法的次数上限、冷却与奖惩。",
+    "items": {
+      "duel_cooldown_minutes": {
+        "description": "决斗冷却（分钟）",
+        "type": "float",
+        "hint": "发起一次决斗后多久才能再发起。",
+        "default": 5
+      },
+      "duel_daily_reward_limit": {
+        "description": "每日决斗领奖次数",
+        "type": "int",
+        "hint": "胜者每天最多领取几次战利品与修为奖励。",
+        "default": 5
+      },
+      "duel_daily_defend_loss_limit": {
+        "description": "每日被击败上限",
+        "type": "int",
+        "hint": "被挑战方每天最多输几场，之后当天免战（0 表示不限）。",
+        "default": 3
+      },
+      "duel_max_level_gap": {
+        "description": "决斗境界差上限",
+        "type": "int",
+        "hint": "挑战方境界比对方高出超过这么多层时不能发起决斗。",
+        "default": 5
+      },
+      "duel_win_exp_minutes": {
+        "description": "胜者修为（分钟）",
+        "type": "float",
+        "hint": "胜者获得相当于当前境界闭关多少分钟的修为。",
+        "default": 15
+      },
+      "duel_loss_exp_minutes": {
+        "description": "败者修为损失（分钟）",
+        "type": "float",
+        "hint": "败者损失相当于当前境界闭关多少分钟的修为。",
+        "default": 30
+      },
+      "duel_winner_exp_share": {
+        "description": "胜者分得败者修为",
+        "type": "float",
+        "hint": "胜者领奖时额外获得败者所失修为的比例。",
+        "default": 0.5
+      },
+      "duel_loot_gold_minutes": {
+        "description": "战利品灵石（分钟）",
+        "type": "float",
+        "hint": "胜者夺得败者的灵石不超过败者当前境界多少分钟的历练收入。",
+        "default": 20
+      },
+      "duel_loot_gold_ratio": {
+        "description": "战利品灵石比例",
+        "type": "float",
+        "hint": "胜者夺得的灵石也不超过败者现有灵石的这个比例。",
+        "default": 0.05
+      },
+      "dual_daily_limit": {
+        "description": "每日双修次数",
+        "type": "int",
+        "hint": "每人每天最多双修几次（发起和接受都算，0 表示关闭双修）。",
+        "default": 2
+      },
+      "dual_reward_minutes": {
+        "description": "双修修为（分钟）",
+        "type": "float",
+        "hint": "双修双方各得相当于自身境界闭关多少分钟的修为。",
+        "default": 120
+      },
+      "dual_request_minutes": {
+        "description": "双修邀请有效期（分钟）",
+        "type": "int",
+        "hint": "发出的双修邀请多少分钟内有效。",
+        "default": 5
+      },
+      "gift_daily_limit": {
+        "description": "每日赠送次数",
+        "type": "int",
+        "hint": "每人每天最多赠送几次物品（0 表示关闭赠送）。",
+        "default": 5
+      },
+      "gift_min_level": {
+        "description": "赠送所需境界",
+        "type": "int",
+        "hint": "境界序号达到多少才能赠送（2 代表炼气三层），防止小号套利。",
+        "default": 2
+      },
+      "poison_daily_limit": {
+        "description": "每日施毒次数",
+        "type": "int",
+        "hint": "每人每天最多施毒几次（0 表示关闭施毒）。",
+        "default": 3
+      },
+      "poisoned_daily_limit": {
+        "description": "每日最多中毒次数",
+        "type": "int",
+        "hint": "每人每天最多被毒中几次，之后当天百毒不侵。",
+        "default": 3
       }
     }
   },
   "message": {
     "description": "消息发送",
     "type": "object",
-    "hint": "控制长输出的发送方式。",
+    "hint": "长输出的发送方式。",
     "items": {
       "forward_min_lines": {
         "description": "长消息转合并转发行数",
         "type": "int",
-        "hint": "指令的纯文本输出达到这么多行（或超过 1200 字）时，改为 QQ 合并转发一次发完，避免刷屏；仅 QQ(OneBot) 生效，填 0 关闭。",
+        "hint": "指令的纯文本输出达到这么多行时改为 QQ 合并转发一次发完；仅 QQ(OneBot) 生效，填 0 关闭。",
         "default": 20
+      },
+      "forward_max_chars": {
+        "description": "长消息转合并转发字数",
+        "type": "int",
+        "hint": "行数不多但字数超过这个值时也改为合并转发。",
+        "default": 1200
       }
     }
   },

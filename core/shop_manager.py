@@ -20,13 +20,8 @@ PAVILIONS = {
     "treasure_pavilion": "百宝区",
 }
 
-# 每次货架刷新内单人限购数量：防止少数人清空全服库存
-PERSONAL_LIMITS = {"丹药": 3, "材料": 3}
-DEFAULT_PERSONAL_LIMIT = 1
-
-
-def personal_limit(category: str) -> int:
-    return PERSONAL_LIMITS.get(category, DEFAULT_PERSONAL_LIMIT)
+# 每次货架刷新内单人限购：丹药、材料按「消耗品」限购，其余按「其他商品」限购（均可配置）
+CONSUMABLE_CATEGORIES = ("丹药", "材料")
 
 
 class ShopManager:
@@ -43,6 +38,11 @@ class ShopManager:
         self.settings = settings
         self.ring_manager = ring_manager
         self.pill_manager = pill_manager
+
+    def personal_limit(self, category: str) -> int:
+        if category in CONSUMABLE_CATEGORIES:
+            return int(self.settings.shop_limit_consumable)
+        return int(self.settings.shop_limit_other)
 
     def _build_pool(self, shop_id: str) -> List[Dict[str, Any]]:
         if shop_id == "pill_pavilion":
@@ -138,7 +138,11 @@ class ShopManager:
                 random.uniform(self.settings.shop_discount_min, self.settings.shop_discount_max), 2
             )
             price = max(10, int(pick["base_price"] * discount))
-            stock = random.randint(2, 8) if pick["category"] == "丹药" else random.randint(1, 3)
+            st = self.settings
+            if pick["category"] == "丹药":
+                stock = random.randint(st.shop_pill_stock_min, st.shop_pill_stock_max)
+            else:
+                stock = random.randint(st.shop_other_stock_min, st.shop_other_stock_max)
             selected.append(
                 {
                     "name": pick["name"],
@@ -204,7 +208,7 @@ class ShopManager:
             if stock < count:
                 return False, f"「{item_name}」库存不足（剩余 {stock}）。"
 
-            limit = personal_limit(str(target_entry.get("category", "")))
+            limit = self.personal_limit(str(target_entry.get("category", "")))
             counter_key = f"shop_buy:{found_shop_id}:{item_name}"
             bought = await self.db.get_daily_counter(user_id, counter_key, str(found_ts))
             if bought + count > limit:

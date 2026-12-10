@@ -11,9 +11,13 @@ if TYPE_CHECKING:
     from .config_manager import ConfigManager
 
 
-# 每转飞升全属性 +10%，最多计 10 转
-ASCENSION_ATTR_BONUS = 0.10
-ASCENSION_BONUS_CAP = 10
+# 飞升规则（每转全属性加成、最多计几转），插件启动时按配置 configure_ascension() 覆盖
+ASCENSION_RULE = {"bonus": 0.10, "cap": 10}
+
+
+def configure_ascension(bonus: float, cap: int) -> None:
+    ASCENSION_RULE["bonus"] = float(bonus)
+    ASCENSION_RULE["cap"] = int(cap)
 
 
 class UserStatus(IntEnum):
@@ -127,7 +131,8 @@ class Player:
         self.blood_qi = self.max_blood_qi
 
     def ascension_multiplier(self) -> float:
-        return 1.0 + ASCENSION_ATTR_BONUS * max(0, min(ASCENSION_BONUS_CAP, int(self.ascension or 0)))
+        turns = max(0, min(int(ASCENSION_RULE["cap"]), int(self.ascension or 0)))
+        return 1.0 + float(ASCENSION_RULE["bonus"]) * turns
 
     def get_level(self, config_manager: "ConfigManager") -> str:
         return config_manager.get_level_name(self.level_index, self.cultivation_type)

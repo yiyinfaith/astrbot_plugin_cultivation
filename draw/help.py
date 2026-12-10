@@ -120,7 +120,7 @@ HELP_SECTIONS: List[Tuple[str, int, List[Tuple[str, str]]]] = [
         [
             ("修仙决斗 @道友", "按战力真刀交锋\n败者损失修为与灵石"),
             ("修仙施毒 @道友 <丹>", "施放虚弱丹等毒丹\n定魂丹护盾可抵挡"),
-            ("修仙双修 @道友", "发起双修共参大道\n每日 2 次、间隔 6 小时"),
+            ("修仙双修 @道友", "邀道友双修，双方同得修为\n每人每日限 2 次（可配置）"),
             ("修仙双修 接受|拒绝", "处理道友发来的\n双修邀请"),
             ("修仙排行 [类型]", "类型：境界 / 战力 /\n灵石 / 偷菜"),
         ],
@@ -230,6 +230,7 @@ def render_help_image() -> Image.Image:
 
 @lru_cache(maxsize=1)
 def get_help_image_bytes() -> bytes:
+    """帮助图内容固定，渲染一次后缓存。"""
     img = render_help_image()
     buf = BytesIO()
     img.save(buf, format="PNG", optimize=True)

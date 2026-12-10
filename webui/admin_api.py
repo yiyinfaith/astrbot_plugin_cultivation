@@ -186,7 +186,7 @@ class CultivationAdminAPI:
             "pavilions": PAVILIONS,
             "soil_levels": cm.farm_config.get("soil_levels", []),
             "max_plots": self.p.farm_mgr.max_plots,
-            "settings": self.p.settings.to_summary_dict(),
+            "settings": self.p.settings.to_dict(),
         }
 
     async def overview(self, _query: dict, _body: dict) -> dict:
@@ -338,7 +338,7 @@ class CultivationAdminAPI:
         if "ascension" in body:
             pl.ascension = _int(body["ascension"], "飞升转数", minimum=0, maximum=99)
         if "level_up_rate" in body:
-            pl.level_up_rate = _int(body["level_up_rate"], "破境保底", minimum=0, maximum=45)
+            pl.level_up_rate = _int(body["level_up_rate"], "破境保底", minimum=0, maximum=self.p.settings.pity_cap_max)
         if "has_resurrection_pill" in body:
             pl.has_resurrection_pill = _bool(body["has_resurrection_pill"])
         if _bool(body.get("reset_state")):
@@ -414,6 +414,7 @@ class CultivationAdminAPI:
         uid = _text(body.get("user_id"), "用户 ID", required=True)
         item_name = _text(body.get("item_name"), "物品名称", required=True, max_len=64)
         count = _int(body.get("count"), "数量", default=1, minimum=1, maximum=99999)
+        item_name = self._known_item(item_name)
         pl = await self.p.db.get_player(uid)
         if not pl:
             raise ApiError(f"修士 {uid} 不存在", 404)
@@ -581,7 +582,10 @@ class CultivationAdminAPI:
             )
             await self.p.db.delete_farm_plots_above(uid, profile.unlocked_plots)
         if "soil_level" in body:
-            profile.soil_level = _int(body["soil_level"], "灵土等级", minimum=1, maximum=4)
+            soil_max = max(
+                [int(x.get("level", 1)) for x in self.p.config_manager.farm_config.get("soil_levels", [])] or [1]
+            )
+            profile.soil_level = _int(body["soil_level"], "灵土等级", minimum=1, maximum=soil_max)
         await self.p.db.update_farm_profile(profile)
 
         ripened = 0
@@ -750,6 +754,7 @@ class CultivationAdminAPI:
     async def broadcast_item(self, _query: dict, body: dict) -> dict:
         item_name = _text(body.get("item_name"), "物品名称", required=True, max_len=64)
         count = _int(body.get("count"), "数量", default=1, minimum=1, maximum=9999)
+        item_name = self._known_item(item_name)
         players = await self.p.db.get_all_players()
         is_pill = self.p.config_manager.is_pill(item_name)
         for pl in players:
@@ -763,10 +768,16 @@ class CultivationAdminAPI:
             "message": f"已向全服 {len(players)} 名修士发放【{item_name}】x{count}",
         }
 
+    def _known_item(self, name: str) -> str:
+        resolved = self.p.config_manager.resolve_item_name(name)
+        if not resolved:
+            raise ApiError(f"图鉴中不存在「{name}」，请检查物品名称")
+        return resolved
+
     async def maintenance_cleanup(self, _query: dict, _body: dict) -> dict:
-        g_cnt, d_cnt = await self.p.db.cleanup_expired_requests()
+        d_cnt = await self.p.db.cleanup_expired_requests()
+        await self.p.db.prune_old_records(force=True)
         return {
-            "gifts_cleaned": g_cnt,
             "dual_cleaned": d_cnt,
             "message": f"维护完成：已清理 {d_cnt} 条过期双修邀请",
         }

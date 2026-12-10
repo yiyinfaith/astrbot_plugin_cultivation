@@ -6,6 +6,7 @@ import random
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..config_manager import ConfigManager
+from ..core.game_settings import GameSettings
 from ..core.pill_manager import PillManager
 from ..core.storage_ring_manager import StorageRingManager
 from ..data.database import DataBase
@@ -19,11 +20,13 @@ class AlchemyManager:
         config_manager: ConfigManager,
         ring_manager: StorageRingManager,
         pill_manager: PillManager,
+        settings: Optional[GameSettings] = None,
     ):
         self.db = db
         self.config_manager = config_manager
         self.ring_manager = ring_manager
         self.pill_manager = pill_manager
+        self.settings = settings or GameSettings()
 
     def format_recipes(self, player: Player, arg: str = "") -> str:
         recipes = list(self.config_manager.alchemy_recipes)
@@ -80,7 +83,7 @@ class AlchemyManager:
         return None
 
     async def craft(self, user_id: str, recipe_query: str, times: int = 1) -> Tuple[bool, str]:
-        times = max(1, min(20, int(times)))
+        times = max(1, min(int(self.settings.craft_max_batch), int(times)))
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
@@ -116,7 +119,11 @@ class AlchemyManager:
                     continue
                 self.ring_manager.remove_item(player, mat_name, int(per_cnt) * times)
 
-            rate = min(96, int(recipe.get("success_rate", 75)) + max(0, player.level_index - req_lv))
+            st = self.settings
+            rate = min(
+                int(st.craft_success_cap),
+                int(recipe.get("success_rate", 75)) + max(0, player.level_index - req_lv) * int(st.craft_level_bonus),
+            )
             per_output = max(1, int(recipe.get("output_count", 1)))
             success_batches = sum(1 for _ in range(times) if random.randint(1, 100) <= rate)
             fail_batches = times - success_batches

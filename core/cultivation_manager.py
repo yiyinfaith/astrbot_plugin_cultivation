@@ -134,8 +134,8 @@ class CultivationManager:
         player.set_permanent_pill_gains(keep)
 
     def get_max_cultivation_minutes(self, level_index: int) -> int:
-        """闭关最长有效计息分钟数（最低 6 小时，最高 24 小时）。"""
-        return min(1440, 360 + level_index * 30)
+        """闭关最长有效计息分钟数（基础 + 每层增加，封顶，均可配置）。"""
+        return self.settings.max_cultivation_minutes(level_index)
 
     @staticmethod
     def _target_hours_for_level(level_index: int) -> float:

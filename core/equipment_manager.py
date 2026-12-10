@@ -6,15 +6,24 @@ from typing import List, Optional, Tuple
 
 from ..config_manager import ConfigManager
 from ..models import Item, Player
+from .game_settings import GameSettings
 from .storage_ring_manager import StorageRingManager
 
 
 class EquipmentManager:
-    MAX_TECHNIQUES = 3
-
-    def __init__(self, config_manager: ConfigManager, ring_manager: StorageRingManager):
+    def __init__(
+        self,
+        config_manager: ConfigManager,
+        ring_manager: StorageRingManager,
+        settings: Optional[GameSettings] = None,
+    ):
         self.config_manager = config_manager
         self.ring_manager = ring_manager
+        self.settings = settings or GameSettings()
+
+    @property
+    def max_techniques(self) -> int:
+        return int(self.settings.max_techniques)
 
     def resolve_item(self, item_name: str) -> Optional[Item]:
         if not item_name:
@@ -103,7 +112,10 @@ class EquipmentManager:
         return None
 
     def get_equipped_items(self, player: Player) -> List[Item]:
-        names = [player.weapon, player.armor, player.main_technique, *player.get_techniques_list()]
+        # 管理员调小辅修槽位后，超出部分不再生效（保留最新装备的几本，与装满替换最早一本的规则一致）
+        techs = player.get_techniques_list()
+        techs = techs[max(0, len(techs) - self.max_techniques):] if self.max_techniques > 0 else []
+        names = [player.weapon, player.armor, player.main_technique, *techs]
         items: List[Item] = []
         for n in names:
             if not n:
@@ -144,8 +156,13 @@ class EquipmentManager:
             if item_name in techs:
                 self.ring_manager.add_item(player, item_name, 1, force=True)
                 return False, f"你已经装备了功法「{item_name}」。"
-            if len(techs) >= self.MAX_TECHNIQUES:
+            if self.max_techniques <= 0:
+                self.ring_manager.add_item(player, item_name, 1, force=True)
+                return False, "当前未开放辅修功法槽位。"
+            while len(techs) >= self.max_techniques:
                 old_item = techs.pop(0)
+                if len(techs) >= self.max_techniques:
+                    self.ring_manager.add_item(player, old_item, 1, force=True)
             techs.append(item_name)
             player.set_techniques_list(techs)
 

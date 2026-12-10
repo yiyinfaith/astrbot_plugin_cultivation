@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Dict, List
 
-from ..core.shop_manager import PAVILIONS, personal_limit
+from ..core.shop_manager import PAVILIONS
 from ..utils.common import (
     extract_target_user_id,
     format_duration,
@@ -19,9 +19,6 @@ if TYPE_CHECKING:
 
 
 class InventoryHandlers:
-    DAILY_GIFT_LIMIT = 5
-    MIN_GIFT_LEVEL = 2
-
     def __init__(self, plugin: "CultivationPlugin"):
         self.p = plugin
 
@@ -107,9 +104,10 @@ class InventoryHandlers:
         if not args:
             yield event.plain_result("用法：修仙炼丹 <丹药名或编号> [炼制次数]")
             return
-        times = parse_strict_positive_int(args[1] if len(args) > 1 else None, default=1, max_val=20)
+        max_batch = self.p.settings.craft_max_batch
+        times = parse_strict_positive_int(args[1] if len(args) > 1 else None, default=1, max_val=max_batch)
         if times is None:
-            yield event.plain_result("炼制次数必须为 1~20 之间的正整数。")
+            yield event.plain_result(f"炼制次数必须为 1~{max_batch} 之间的正整数。")
             return
         _, msg = await self.p.alchemy_mgr.craft(uid, args[0], times)
         yield event.plain_result(msg)
@@ -169,7 +167,7 @@ class InventoryHandlers:
                 tag = f"({disc*10:.1f}折)" if disc < 0.99 else ""
                 lines.append(
                     f"{idx}. {it['name']} [{it.get('rank', '凡品')}] — {it['price']:,} 灵石 {tag}"
-                    f"｜余 {it['stock']}｜限购 {personal_limit(str(it.get('category', '')))}"
+                    f"｜余 {it['stock']}｜限购 {self.p.shop_mgr.personal_limit(str(it.get('category', '')))}"
                 )
         if want_seed:
             lines.append("")
@@ -375,17 +373,24 @@ class InventoryHandlers:
         yield event.plain_result(msg)
 
     def _sell_unit_price(self, name: str) -> int:
-        """回收单价：灵草全价；种子为种子铺价 5 折；其余按参考价 5 折（最低 20）。"""
+        """回收单价：灵草全价；种子按种子铺价×回收比例；其余按参考价×回收比例（有保底价），
+        且始终低于商店最低售价，杜绝低买高卖。"""
         cm = self.p.config_manager
+        st = self.p.settings
         herb = cm.get_herb_info(name)
         if herb:
             return int(herb["sell_price"])
         seed = cm.get_seed_by_name(name)
         if seed and seed.get("seed_name") == name:
-            return max(1, int(seed.get("seed_price", 0)) // 2)
+            seed_price = int(seed.get("seed_price", 0) or 0)
+            return min(max(0, seed_price - 1), max(1, int(seed_price * st.shop_sell_ratio)))
         info = cm.get_item_by_name(name) or {}
         ref_price = int(info.get("price", 0) or 0)
-        return max(20, ref_price // 2) if ref_price > 0 else 20
+        price = max(st.shop_sell_min_price, int(ref_price * st.shop_sell_ratio))
+        if ref_price > 0:
+            min_buy = max(10, int(ref_price * st.shop_discount_min))
+            price = min(price, min_buy - 1)
+        return max(0, price)
 
     def _worn_hint(self, player, name: str) -> str:
         if name in (player.weapon, player.armor, player.main_technique) or name in player.get_techniques_list():
@@ -601,16 +606,20 @@ class InventoryHandlers:
                 reply = "对方尚未入道，无法赠送。"
             elif item_name in await self._locked_set(uid):
                 reply = f"【{item_name}】已锁定，无法赠送。如需赠送请先「修仙解锁 {item_name}」。"
-            elif sender.level_index < self.MIN_GIFT_LEVEL:
+            elif sender.level_index < self.p.settings.gift_min_level:
                 need = self.p.config_manager.get_level_name(
-                    self.MIN_GIFT_LEVEL, sender.cultivation_type
+                    self.p.settings.gift_min_level, sender.cultivation_type
                 )
                 reply = f"为防小号套利，赠送物品需先修炼至【{need}】境界。"
             else:
                 day = today_str()
                 used = await self.p.db.get_daily_counter(uid, "gift_send", day)
-                if used >= self.DAILY_GIFT_LIMIT:
-                    reply = f"今日赠送次数已达上限（{used}/{self.DAILY_GIFT_LIMIT}），明日再来吧。"
+                gift_limit = self.p.settings.gift_daily_limit
+                if used >= gift_limit:
+                    reply = (
+                        "赠送功能当前未开放。" if gift_limit <= 0
+                        else f"今日赠送次数已达上限（{used}/{gift_limit}），明日再来吧。"
+                    )
                 else:
                     if self.p.config_manager.is_pill(item_name):
                         ok, err = self.p.pill_mgr.remove_pill(sender, item_name, count)
@@ -632,15 +641,12 @@ class InventoryHandlers:
                         await self.p.db.update_player(sender)
                         await self.p.db.update_player(receiver)
                         reply = (
-                            f"🎁 赠礼已直接送达！（今日已赠 {used + 1}/{self.DAILY_GIFT_LIMIT}）\n"
+                            f"🎁 赠礼已直接送达！（今日已赠 {used + 1}/{gift_limit}）\n"
                             f"【{sender.user_name}】赠送【{receiver.user_name}】的【{item_name}】x{count} 已自动收入对方{dest}。"
                         )
         yield event.plain_result(reply)
 
     # ==================== 施毒 ====================
-
-    DAILY_POISON_LIMIT = 3
-    DAILY_POISONED_LIMIT = 3
 
     async def handle_poison(self, event):
         """对群友施放毒丹（虚弱丹/衰弱丹/霉运丹等），定魂丹护盾可抵挡。"""
@@ -682,9 +688,12 @@ class InventoryHandlers:
             else:
                 used = await self.p.db.get_daily_counter(uid, "poison_cast", day)
                 hit = await self.p.db.get_daily_counter(target_id, "poisoned", day)
-                if used >= self.DAILY_POISON_LIMIT:
-                    reply = f"今日施毒次数已用尽（{used}/{self.DAILY_POISON_LIMIT}），明日再来。"
-                elif hit >= self.DAILY_POISONED_LIMIT:
+                poison_limit = self.p.settings.poison_daily_limit
+                if poison_limit <= 0:
+                    reply = "施毒功能当前未开放。"
+                elif used >= poison_limit:
+                    reply = f"今日施毒次数已用尽（{used}/{poison_limit}），明日再来。"
+                elif hit >= self.p.settings.poisoned_daily_limit:
                     reply = f"【{target.user_name}】今日已身中数毒，百毒不侵，明日再来。"
                 else:
                     self.p.pill_mgr.remove_pill(actor, pill_name, 1)
@@ -696,6 +705,6 @@ class InventoryHandlers:
                     await self.p.db.update_player(target)
                     reply = (
                         f"🧪 【{actor.user_name}】暗中向【{target.user_name}】施放了【{pill_name}】！\n"
-                        f"{effect_msg}\n（今日施毒 {used + 1}/{self.DAILY_POISON_LIMIT}）"
+                        f"{effect_msg}\n（今日施毒 {used + 1}/{poison_limit}）"
                     )
         yield event.plain_result(reply)

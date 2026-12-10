@@ -8,7 +8,6 @@ import time
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from ..config_manager import ConfigManager
-from ..core.breakthrough_manager import pity_cap
 from ..core.game_settings import GameSettings
 from ..core.storage_ring_manager import StorageRingManager
 from ..data.database import DataBase
@@ -20,8 +19,6 @@ if TYPE_CHECKING:
 
 
 class SpiritFarmManager:
-    PEST_MIN_ELAPSED_RATIO = 0.30  # 生长超过 30% 后开始可能滋生噬灵虫
-    PEST_RESPAWN_SECONDS = 1800    # 除虫后至少 30 分钟内不再滋生
 
     def __init__(
         self,
@@ -39,14 +36,16 @@ class SpiritFarmManager:
         self.ring_manager = ring_manager
         self.cultivation_mgr = cultivation_mgr or CultivationManager(config_manager, settings)
 
-    def _exp_minutes(self, player: Player, key: str, default: float) -> int:
-        """按「当前境界 N 分钟闭关」折算修为奖励，奖励随境界同步成长。"""
-        minutes = float(self.cfg.get(key, default))
-        return self.cultivation_mgr.exp_for_minutes(player.level_index, minutes, player.cultivation_type)
+    def _exp_minutes(self, player: Player, minutes: float) -> int:
+        """按「当前境界 N 分钟闭关」折算修为奖励，奖励随境界同步成长；配置为 0 时不给。"""
+        if float(minutes) <= 0:
+            return 0
+        return self.cultivation_mgr.exp_for_minutes(player.level_index, float(minutes), player.cultivation_type)
 
-    def _gold_minutes(self, player: Player, key: str, default: float) -> int:
-        minutes = float(self.cfg.get(key, default))
-        return self.cultivation_mgr.gold_for_minutes(player.level_index, minutes)
+    def _gold_minutes(self, player: Player, minutes: float) -> int:
+        if float(minutes) <= 0:
+            return 0
+        return self.cultivation_mgr.gold_for_minutes(player.level_index, float(minutes))
 
     @property
     def cfg(self) -> Dict[str, Any]:
@@ -67,9 +66,10 @@ class SpiritFarmManager:
         ts = int(now if now is not None else time.time())
         span = max(60, plot.mature_time - plot.plant_time)
         elapsed = max(0, ts - plot.plant_time)
-        if elapsed < int(span * self.PEST_MIN_ELAPSED_RATIO):
+        st = self.settings
+        if st.farm_pest_start_ratio >= 1.0 or elapsed < int(span * st.farm_pest_start_ratio):
             return 0
-        if plot.pests_cleared_at > 0 and (ts - plot.pests_cleared_at) < self.PEST_RESPAWN_SECONDS:
+        if plot.pests_cleared_at > 0 and (ts - plot.pests_cleared_at) < int(st.farm_pest_respawn_minutes) * 60:
             return 0
         # 已经成熟后如果之前已除过虫则不再新滋生
         if ts >= plot.mature_time and plot.pests_cleared_at >= plot.mature_time:
@@ -362,7 +362,9 @@ class SpiritFarmManager:
 
             soil = self.config_manager.get_soil_level(profile.soil_level)
             mutation_rate = float(soil.get("mutation_rate", 0.06))
-            min_keep = int(self.cfg.get("steal_min_keep", 1))
+            min_keep = int(self.settings.farm_steal_min_keep)
+            loss_per_bug = float(self.settings.farm_pest_yield_loss)
+            yield_floor = float(self.settings.farm_pest_yield_floor)
 
             gained_herbs: Dict[str, int] = {}
             rare_hits: List[str] = []
@@ -378,7 +380,7 @@ class SpiritFarmManager:
                 raw_qty = max(min_keep, plot.base_yield - plot.stolen_count)
                 if pests > 0:
                     pest_penalty_plots += 1
-                    qty = max(min_keep, int(round(raw_qty * max(0.55, 1.0 - pests * 0.12))))
+                    qty = max(min_keep, int(round(raw_qty * max(yield_floor, 1.0 - pests * loss_per_bug))))
                 else:
                     qty = raw_qty
                 stolen_total += plot.stolen_count
@@ -428,12 +430,13 @@ class SpiritFarmManager:
                 return False, "药园里没有需要铲除的枯萎地块。"
             for p in withered:
                 await self.db.delete_farm_plot(user_id, p.plot_index)
-            exp_gain = len(withered) * self._exp_minutes(player, "shovel_exp_minutes", 0.5)
+            exp_gain = len(withered) * self._exp_minutes(player, self.settings.farm_shovel_exp_minutes)
             player.experience += exp_gain
             await self.db.update_player(player)
+            exp_note = f"并获劳作修为 +{exp_gain:,}" if exp_gain else ""
             return (
                 True,
-                f"🧹 已翻土铲除 {len(withered)} 块枯萎灵田，地块恢复空闲并获劳作修为 +{exp_gain:,}！",
+                f"🧹 已翻土铲除 {len(withered)} 块枯萎灵田，地块恢复空闲{exp_note}！",
             )
 
     async def clear_pests(self, actor_id: str, target_id: Optional[str] = None) -> Tuple[bool, str]:
@@ -468,10 +471,11 @@ class SpiritFarmManager:
                 return False, f"{who}随身药园干干净净，目前没有噬灵虫作祟。"
 
             if is_self:
-                exp_gain = total_bugs * self._exp_minutes(actor, "pest_self_exp_minutes", 1)
+                exp_gain = total_bugs * self._exp_minutes(actor, self.settings.farm_pest_self_exp_minutes)
                 actor.experience += exp_gain
                 await self.db.update_player(actor)
-                return True, f"🪲 已施法清除 {affected_plots} 块地共 {total_bugs} 只噬灵虫，修为 +{exp_gain:,}！"
+                exp_note = f"，修为 +{exp_gain:,}" if exp_gain else ""
+                return True, f"🪲 已施法清除 {affected_plots} 块地共 {total_bugs} 只噬灵虫{exp_note}！"
 
             limit = int(self.settings.farm_daily_pest_reward_limit)
             day = today_str()
@@ -483,8 +487,8 @@ class SpiritFarmManager:
                     f"（今日除虫答谢已达上限 {limit} 次，纯粹助人为乐！）",
                 )
             await self.db.increment_daily_counter(actor_id, "pest_help", day)
-            exp_gain = total_bugs * self._exp_minutes(actor, "pest_help_exp_minutes", 2)
-            gold_gain = total_bugs * self._gold_minutes(actor, "pest_help_gold_minutes", 1)
+            exp_gain = total_bugs * self._exp_minutes(actor, self.settings.farm_pest_help_exp_minutes)
+            gold_gain = total_bugs * self._gold_minutes(actor, self.settings.farm_pest_help_gold_minutes)
             actor.experience += exp_gain
             actor.gold += gold_gain
             await self.db.update_player(actor)
@@ -580,8 +584,8 @@ class SpiritFarmManager:
             target_profile = await self.db.get_or_create_farm_profile(target_id, self.initial_plots)
             plots = await self.db.get_farm_plots(target_id)
             now = int(time.time())
-            max_water = int(self.cfg.get("max_water_per_plot", 3))
-            reduce_ratio = float(self.cfg.get("water_reduce_ratio", 0.10))
+            max_water = int(self.settings.farm_max_water_per_plot)
+            reduce_ratio = float(self.settings.farm_water_reduce_ratio)
 
             watered_plots = 0
             total_reduced_sec = 0
@@ -593,7 +597,9 @@ class SpiritFarmManager:
                 if str(actor_id) in plot.watered_by or plot.water_count >= max_water:
                     continue
                 total_span = max(60, plot.mature_time - plot.plant_time)
-                reduce_sec = max(30, int(total_span * reduce_ratio))
+                reduce_sec = int(total_span * reduce_ratio)
+                if reduce_ratio > 0:
+                    reduce_sec = max(30, reduce_sec)
                 plot.mature_time = max(now, plot.mature_time - reduce_sec)
                 plot.watered_by.append(str(actor_id))
                 plot.water_count += 1
@@ -613,8 +619,8 @@ class SpiritFarmManager:
 
             reward_note = "（今日浇水答谢已达上限，纯粹助人为乐！）"
             if water_used < self.settings.farm_daily_water_limit:
-                exp_r = self._exp_minutes(actor, "water_reward_exp_minutes", 6)
-                gold_r = self._gold_minutes(actor, "water_reward_gold_minutes", 3)
+                exp_r = self._exp_minutes(actor, self.settings.farm_water_exp_minutes)
+                gold_r = self._gold_minutes(actor, self.settings.farm_water_gold_minutes)
                 actor.experience += exp_r
                 actor.gold += gold_r
                 await self.db.update_player(actor)
@@ -647,8 +653,8 @@ class SpiritFarmManager:
             target_profile = await self.db.get_or_create_farm_profile(target_id, self.initial_plots)
             plots = await self.db.get_farm_plots(target_id)
             now = int(time.time())
-            min_keep = int(self.cfg.get("steal_min_keep", 1))
-            max_steal_per_plot = int(self.cfg.get("steal_max_per_plot", 2))
+            min_keep = int(self.settings.farm_steal_min_keep)
+            max_steal_per_plot = int(self.settings.farm_steal_max_per_plot)
 
             candidates: List[SpiritFarmPlot] = []
             for p in plots:
@@ -672,7 +678,7 @@ class SpiritFarmManager:
 
             if random.random() < self.settings.farm_steal_fail_rate:
                 thief_profile.steal_fail_count += 1
-                gold_pen = min(thief.gold, self._gold_minutes(thief, "steal_fail_gold_minutes", 5))
+                gold_pen = min(thief.gold, self._gold_minutes(thief, self.settings.farm_steal_fail_gold_minutes))
                 thief.gold -= gold_pen
                 await self.db.update_player(thief)
                 await self.db.update_farm_profile(thief_profile)
@@ -726,7 +732,7 @@ class SpiritFarmManager:
             bonus_each = int(info.get("breakthrough_bonus", 0))
             bonus_note = ""
             if bonus_each > 0:
-                cap = pity_cap(player.level_index + 1)
+                cap = self.settings.pity_cap(player.level_index + 1)
                 old_rate = player.level_up_rate
                 new_rate = max(old_rate, min(cap, old_rate + bonus_each * count))
                 player.level_up_rate = new_rate

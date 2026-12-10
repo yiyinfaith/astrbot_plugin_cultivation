@@ -25,6 +25,7 @@ from .managers.combat_manager import CombatManager
 from .managers.dual_cultivation_manager import DualCultivationManager
 from .managers.ranking_manager import RankingManager
 from .managers.spirit_farm_manager import SpiritFarmManager
+from .models import configure_ascension
 from .utils.forward import maybe_forward
 from .webui import CultivationAdminAPI
 
@@ -44,14 +45,15 @@ class CultivationPlugin(Star):
         self.data_dir.mkdir(parents=True, exist_ok=True)
 
         self.settings = GameSettings.from_config(config if isinstance(config, dict) else {})
+        configure_ascension(self.settings.ascension_attr_bonus, self.settings.ascension_bonus_cap)
         self.config_manager = ConfigManager(self.plugin_dir / "config")
         self.db = DataBase(self.data_dir / "cultivation.db")
 
         # 核心与玩法管理器
         self.cultivation_mgr = CultivationManager(self.config_manager, self.settings)
         self.ring_mgr = StorageRingManager(self.config_manager)
-        self.equipment_mgr = EquipmentManager(self.config_manager, self.ring_mgr)
-        self.pill_mgr = PillManager(self.config_manager)
+        self.equipment_mgr = EquipmentManager(self.config_manager, self.ring_mgr, self.settings)
+        self.pill_mgr = PillManager(self.config_manager, self.settings)
         self.breakthrough_mgr = BreakthroughManager(
             self.config_manager, self.settings, self.pill_mgr
         )
@@ -59,7 +61,7 @@ class CultivationPlugin(Star):
             self.db, self.config_manager, self.settings, self.ring_mgr, self.pill_mgr
         )
         self.alchemy_mgr = AlchemyManager(
-            self.db, self.config_manager, self.ring_mgr, self.pill_mgr
+            self.db, self.config_manager, self.ring_mgr, self.pill_mgr, self.settings
         )
         self.adventure_mgr = AdventureManager(
             self.db,
@@ -74,9 +76,12 @@ class CultivationPlugin(Star):
             self.db, self.config_manager, self.settings, self.ring_mgr, self.cultivation_mgr
         )
         self.combat_mgr = CombatManager(
-            self.db, self.config_manager, self.equipment_mgr, self.pill_mgr, self.cultivation_mgr
+            self.db, self.config_manager, self.equipment_mgr, self.pill_mgr, self.cultivation_mgr,
+            settings=self.settings,
         )
-        self.dual_mgr = DualCultivationManager(self.db, self.config_manager, self.cultivation_mgr)
+        self.dual_mgr = DualCultivationManager(
+            self.db, self.config_manager, self.cultivation_mgr, settings=self.settings
+        )
         self.ranking_mgr = RankingManager(
             self.db, self.config_manager, self.equipment_mgr, self.pill_mgr
         )
@@ -115,7 +120,9 @@ class CultivationPlugin(Star):
             await self.db.connect()
         try:
             async for item in gen:
-                yield maybe_forward(event, item, self.settings.forward_min_lines)
+                yield maybe_forward(
+                    event, item, self.settings.forward_min_lines, self.settings.forward_max_chars
+                )
         except OverflowError:
             yield event.plain_result("输入数值过大，请缩小后重试。")
         except Exception as exc:

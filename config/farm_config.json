@@ -1,17 +1,6 @@
 {
   "initial_plots": 2,
   "max_plots": 9,
-  "max_water_per_plot": 3,
-  "water_reduce_ratio": 0.10,
-  "water_reward_exp_minutes": 6,
-  "water_reward_gold_minutes": 3,
-  "pest_help_exp_minutes": 2,
-  "pest_help_gold_minutes": 1,
-  "pest_self_exp_minutes": 1,
-  "shovel_exp_minutes": 0.5,
-  "steal_min_keep": 1,
-  "steal_max_per_plot": 2,
-  "steal_fail_gold_minutes": 5,
   "plot_unlocks": [
     {"plot_index": 1, "cost": 0, "required_level": 0},
     {"plot_index": 2, "cost": 0, "required_level": 0},

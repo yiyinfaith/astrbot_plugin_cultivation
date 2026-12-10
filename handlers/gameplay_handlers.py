@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import TYPE_CHECKING, Optional
 
@@ -31,7 +32,7 @@ class GameplayHandlers:
             try:
                 snap = await self.p.farm_mgr.build_farm_snapshot(owner_id)
                 if snap:
-                    img_bytes = render_farm_image_bytes(snap)
+                    img_bytes = await asyncio.to_thread(render_farm_image_bytes, snap)
                     chain = []
                     if text:
                         chain.append(Plain(text))
@@ -116,7 +117,7 @@ class GameplayHandlers:
             else f"👀 【偷看 {snap['user_name']} 的随身药园】可发「修仙偷菜 @对方」「修仙浇水 @对方」「修仙除虫 @对方」"
         )
         try:
-            img_bytes = render_farm_image_bytes(snap)
+            img_bytes = await asyncio.to_thread(render_farm_image_bytes, snap)
             yield event.chain_result([Plain(caption), MessageImage.fromBytes(img_bytes)])
         except Exception as exc:
             logger.warning(f"[修仙世界] 灵田土地图渲染失败，降级纯文本: {exc}")

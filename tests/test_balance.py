@@ -431,7 +431,7 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
         with patch("random.random", return_value=0.0):
             out = await run_cmd(self.plugin.cmd_end_cultivation(FakeEvent("qd1", "修仙出关")))
         self.assertIn("走火入魔", out[0])
-        self.assertIn("溃散一半", out[0])
+        self.assertIn("溃散 50%", out[0])
         got = (await self.plugin.db.get_player("qd1")).experience
         # 只损失本次所得的一半，不倒扣原有修为
         self.assertGreater(got, 100000)
@@ -535,9 +535,7 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
             r = await run_cmd(self.plugin.cmd_dual_request(FakeEvent("du1", "修仙双修", at_ids=["du2"])))
             self.assertIn("发出双修邀请", r[0])
             r = await run_cmd(self.plugin.cmd_dual_request(FakeEvent("du2", "修仙双修 接受")))
-            self.assertIn("双修圆满", r[0])
-            for u in ("du1", "du2"):
-                await self.plugin.db.set_last_dual_time(u, 0)  # 跳过冷却，只测每日次数
+            self.assertIn("双修圆满", r[0])  # 无冷却：连续两次都能成功
         r = await run_cmd(self.plugin.cmd_dual_request(FakeEvent("du1", "修仙双修", at_ids=["du2"])))
         self.assertIn("今日已双修 2 次", r[0])
         r = await run_cmd(self.plugin.cmd_status(FakeEvent("du2", "修仙状态")))

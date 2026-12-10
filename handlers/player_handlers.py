@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import random
 import time
 from typing import TYPE_CHECKING
@@ -17,8 +18,6 @@ if TYPE_CHECKING:
     from ..main import CultivationPlugin
 
 
-QI_DEVIATION_CHANCE = 0.08   # 出关走火入魔概率
-QI_DEVIATION_LOSS = 0.5  # 走火入魔损失本次闭关所得修为的比例（不额外倒扣原有修为）
 
 
 class PlayerHandlers:
@@ -27,7 +26,7 @@ class PlayerHandlers:
 
     async def handle_help(self, event):
         try:
-            png_bytes = get_help_image_bytes()
+            png_bytes = await asyncio.to_thread(get_help_image_bytes)
             yield event.chain_result([MessageImage.fromBytes(png_bytes)])
             return
         except Exception as exc:
@@ -194,9 +193,7 @@ class PlayerHandlers:
         perm_kinds = [k for k, v in gains.items() if not str(k).startswith("_") and v]
 
         # —— 今日次数与冷却 ——
-        from ..managers.combat_manager import CombatManager
         from ..managers.dual_cultivation_manager import DualCultivationManager
-        from .inventory_handlers import InventoryHandlers
 
         st = self.p.settings
         water_used, steal_used = await db.get_farm_daily(uid, day)
@@ -208,22 +205,20 @@ class PlayerHandlers:
         dual_used = await db.get_daily_counter(uid, DualCultivationManager.COUNTER_KEY, day)
         today_bits = [
             f"签到 {'✅' if player.last_check_in_date == day else '❌未签'}",
-            f"决斗奖励 {duel_reward}/{CombatManager.DAILY_DUEL_REWARD_LIMIT}",
-            f"被击败 {defend_loss}/{CombatManager.DAILY_DEFEND_LOSS_LIMIT}",
+            f"决斗奖励 {duel_reward}/{st.duel_daily_reward_limit}",
+            f"被击败 {defend_loss}/{st.duel_daily_defend_loss_limit or '不限'}",
             f"浇水 {water_used}/{st.farm_daily_water_limit}",
             f"偷菜 {steal_used}/{st.farm_daily_steal_limit}",
             f"帮除虫 {pest_used}/{st.farm_daily_pest_reward_limit}",
-            f"赠送 {gift_used}/{InventoryHandlers.DAILY_GIFT_LIMIT}",
-            f"施毒 {poison_used}/{InventoryHandlers.DAILY_POISON_LIMIT}",
-            f"双修 {dual_used}/{DualCultivationManager.DAILY_LIMIT}",
+            f"赠送 {gift_used}/{st.gift_daily_limit}",
+            f"施毒 {poison_used}/{st.poison_daily_limit}",
+            f"双修 {dual_used}/{st.dual_daily_limit}",
         ]
         cds = []
         last_duel, _ = await db.get_combat_cooldown(uid)
-        if now - last_duel < CombatManager.DUEL_COOLDOWN:
-            cds.append(f"决斗 {format_duration(CombatManager.DUEL_COOLDOWN - (now - last_duel))}")
-        last_dual = await db.get_last_dual_time(uid)
-        if now - last_dual < DualCultivationManager.COOLDOWN_SECONDS:
-            cds.append(f"双修 {format_duration(DualCultivationManager.COOLDOWN_SECONDS - (now - last_dual))}")
+        duel_cd = self.p.combat_mgr.duel_cooldown_seconds
+        if now - last_duel < duel_cd:
+            cds.append(f"决斗 {format_duration(duel_cd - (now - last_duel))}")
         adv_cd = await db.get_adventure_cooldown(uid)
         if adv_cd > now:
             cds.append(f"历练休整 {format_duration(adv_cd - now)}")
@@ -244,7 +239,7 @@ class PlayerHandlers:
             "",
             "【装备】",
             f"兵器：{player.weapon or '无'}｜防具：{player.armor or '无'}",
-            f"主修心法：{player.main_technique or '无'}｜辅修功法（{len(techs)}/3）：{'、'.join(techs) if techs else '无'}",
+            f"主修心法：{player.main_technique or '无'}｜辅修功法（{len(techs)}/{self.p.equipment_mgr.max_techniques}）：{'、'.join(techs) if techs else '无'}",
             f"背包：{player.storage_ring}（物品 {len(ring_items)}/{cap} 格｜丹药 {len(pills)} 种 {sum(pills.values())} 颗｜锁定 {len(profile.locked_items)} 种）",
         ]
         lines += ["", "【增益与护持】"]
@@ -284,9 +279,11 @@ class PlayerHandlers:
                     self.p.settings.check_in_gold_min,
                     self.p.settings.check_in_gold_max,
                 )
-                # 签到奖励随境界成长：灵石按当阶收入比例放大，修为折算为 60 分钟闭关
+                # 签到奖励随境界成长：灵石按当阶收入比例放大，修为折算为若干分钟闭关
                 gold_gain = int(base_gold * cm.gold_per_minute(player.level_index) / max(1.0, cm.gold_per_minute(0)))
-                exp_gain = cm.exp_for_minutes(player.level_index, 60, player.cultivation_type)
+                exp_gain = cm.exp_for_minutes(
+                    player.level_index, self.p.settings.check_in_exp_minutes, player.cultivation_type
+                )
                 player.gold += gold_gain
                 player.experience += exp_gain
                 player.last_check_in_date = today
@@ -345,7 +342,7 @@ class PlayerHandlers:
                     max_min = self.p.cultivation_mgr.get_max_cultivation_minutes(player.level_index)
                     reply = (
                         f"🧘 【{player.user_name}】盘膝入定，开始闭关修炼！\n"
-                        f"本次最长有效计息：{max_min // 60} 小时，发送「修仙出关」即可结算修为。"
+                        f"本次最长有效计息：{format_duration(max_min * 60)}，发送「修仙出关」即可结算修为。"
                     )
         yield event.plain_result(reply)
 
@@ -373,16 +370,17 @@ class PlayerHandlers:
                         technique_bonus=float(attrs.get("exp_multiplier", 0.0)),
                         pill_exp_multiplier=pill_exp_mult,
                     )
-                    # 走火入魔：8% 概率本次所得修为溃散一半，不额外倒扣，定魂护盾可抵挡一次
+                    # 走火入魔：按概率损失本次所得修为的一部分，不额外倒扣，定魂护盾可抵挡一次
                     deviation_note = ""
-                    if gained > 0 and random.random() < QI_DEVIATION_CHANCE:
+                    st = self.p.settings
+                    lost = int(gained * st.qi_deviation_loss)
+                    if lost > 0 and random.random() < st.qi_deviation_chance:
                         if player.has_debuff_shield:
                             player.has_debuff_shield = False
                             deviation_note = "\n🛡️ 出关时心魔骤起，幸得定魂护盾镇住神魂，修为无损！（护盾已消耗）"
                         else:
-                            lost = int(gained * QI_DEVIATION_LOSS)
                             deviation_note = (
-                                f"\n😵 走火入魔！本次 {gained:,} 修为溃散一半，损失 {lost:,}，"
+                                f"\n😵 走火入魔！本次 {gained:,} 修为溃散 {st.qi_deviation_loss:.0%}，损失 {lost:,}，"
                                 f"保住 {gained - lost:,}。服用定魂丹可抵挡一次。"
                             )
                             gained -= lost
@@ -423,8 +421,6 @@ class PlayerHandlers:
 
     async def handle_ascend(self, event):
         """飞升转世：圆满且修为达标后境界归零重修，保留物品与灵石，获得永久全属性加成。"""
-        from ..models import ASCENSION_ATTR_BONUS, ASCENSION_BONUS_CAP
-
         uid = str(event.get_sender_id())
         args = get_command_args(event)
         confirm = bool(args and args[0] == "确认")
@@ -438,7 +434,9 @@ class PlayerHandlers:
                 need = cm.ascension_exp_required(player.cultivation_type)
                 cd = await self.p.db.get_user_cd(uid)
                 nxt_turn = int(player.ascension or 0) + 1
-                bonus = ASCENSION_ATTR_BONUS * min(ASCENSION_BONUS_CAP, nxt_turn)
+                asc_bonus = self.p.settings.ascension_attr_bonus
+                asc_cap = self.p.settings.ascension_bonus_cap
+                bonus = asc_bonus * min(asc_cap, nxt_turn)
                 if player.level_index < len(levels) - 1:
                     top = levels[-1].get("level_name", "巅峰")
                     reply = f"飞升需先修至【{top}】并圆满修为（{need:,}），道友还需继续努力。"
@@ -451,7 +449,7 @@ class PlayerHandlers:
                         f"🌌 【飞升须知】第 {nxt_turn} 转\n"
                         f"• 境界、修为、基础属性归零，以凡胎重修（灵根、路线不变）\n"
                         f"• 灵石、背包物品、丹药、药园全部保留；身上装备放回背包\n"
-                        f"• 永久全属性 +{bonus:.0%}（每转 +{ASCENSION_ATTR_BONUS:.0%}，最多 {ASCENSION_BONUS_CAP} 转）\n"
+                        f"• 永久全属性 +{bonus:.0%}（每转 +{asc_bonus:.0%}，最多 {asc_cap} 转）\n"
                         f"• 洗髓/易筋潜能与破劫丹效果保留，永久属性丹可重新服用\n"
                         f"确认请发送「修仙飞升 确认」"
                     )

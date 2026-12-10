@@ -12,7 +12,7 @@ except ImportError:  # pragma: no cover
 FORWARD_PLATFORMS = {"aiocqhttp"}  # 仅 OneBot(QQ) 支持合并转发，其他平台原样发送
 FORWARD_NODE_NAME = "修仙世界"
 NODE_MAX_LINES = 30  # 每个转发节点最多行数，按空行分段聚合
-LONG_TEXT_CHARS = 1200  # 行数不多但字数超过此值也视为过长
+DEFAULT_MAX_CHARS = 1200  # 行数不多但字数超过此值也视为过长（可配置）
 
 
 def split_segments(text: str, max_lines: int = NODE_MAX_LINES) -> List[str]:
@@ -49,13 +49,13 @@ def split_segments(text: str, max_lines: int = NODE_MAX_LINES) -> List[str]:
     return segments or [text]
 
 
-def is_long_text(text: str, min_lines: int) -> bool:
+def is_long_text(text: str, min_lines: int, max_chars: int = DEFAULT_MAX_CHARS) -> bool:
     if min_lines <= 0:
         return False
-    return text.count("\n") + 1 >= min_lines or len(text) > LONG_TEXT_CHARS
+    return text.count("\n") + 1 >= min_lines or (max_chars > 0 and len(text) > max_chars)
 
 
-def maybe_forward(event: Any, item: Any, min_lines: int) -> Any:
+def maybe_forward(event: Any, item: Any, min_lines: int, max_chars: int = DEFAULT_MAX_CHARS) -> Any:
     """纯文本结果超过阈值时改为合并转发；图片、@ 等混合消息与非 QQ 平台保持原样。"""
     if min_lines <= 0 or Nodes is None:
         return item
@@ -68,7 +68,7 @@ def maybe_forward(event: Any, item: Any, min_lines: int) -> Any:
     if not chain or not all(isinstance(c, Plain) for c in chain):
         return item
     text = "".join(c.text for c in chain).strip()
-    if not is_long_text(text, min_lines):
+    if not is_long_text(text, min_lines, max_chars):
         return item
     try:
         uin = str(event.get_self_id() or "0")

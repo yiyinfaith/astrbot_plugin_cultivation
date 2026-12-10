@@ -310,7 +310,7 @@ function renderSidebar() {
   return `
     <aside class="sidebar">
       <div class="brand">
-        <img src="./logo.png?v=1.0.0.20261210d" alt="修仙世界" />
+        <img src="./logo.png?v=1.0.0.20261210e" alt="修仙世界" />
         <div>
           <strong>修仙世界</strong>
           <span>管理控制台</span>
@@ -1129,6 +1129,7 @@ async function openEditPlayerDialog(userId) {
   const p = d.player;
   const levels = state.meta?.levels_spirit || [];
   const baseRoots = state.meta?.spirit_roots || [p.spiritual_root];
+  const pityMax = Number(state.meta?.settings?.pity_cap_max ?? 45);
   const roots = baseRoots.includes(p.spiritual_root) ? baseRoots : [p.spiritual_root, ...baseRoots];
   openDialog({
     title: `编辑修士：${p.user_name}`,
@@ -1142,7 +1143,7 @@ async function openEditPlayerDialog(userId) {
         <div class="field"><label>飞升转数</label><input type="number" name="ascension" value="${p.ascension || 0}" min="0" max="99" /></div>
         <div class="field"><label>修为</label><input type="number" name="experience" value="${p.experience}" min="0" /></div>
         <div class="field"><label>灵石</label><input type="number" name="gold" value="${p.gold}" min="0" /></div>
-        <div class="field"><label>破境保底加成 (0~45%)</label><input type="number" name="level_up_rate" value="${p.level_up_rate}" min="0" max="45" /></div>
+        <div class="field"><label>破境保底加成 (0~${pityMax}%)</label><input type="number" name="level_up_rate" value="${p.level_up_rate}" min="0" max="${pityMax}" /></div>
         <div class="field"><label class="check"><input type="checkbox" name="has_resurrection_pill" value="1"${p.has_resurrection_pill ? ' checked' : ''} /><span>拥有回生丹护魂效果</span></label></div>
         <div class="field full"><label class="check"><input type="checkbox" name="reset_state" value="1" /><span>强制重置状态为「空闲」（解除卡死闭关/历练）</span></label></div>
       </div>`,

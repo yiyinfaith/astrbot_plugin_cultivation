@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 from ..config_manager import ConfigManager
 from ..core.equipment_manager import EquipmentManager
+from ..core.game_settings import GameSettings
 from ..core.pill_manager import PillManager
 from ..data.database import DataBase
 from ..models import Player
@@ -18,14 +19,6 @@ if TYPE_CHECKING:
 
 
 class CombatManager:
-    DUEL_COOLDOWN = 300
-    DAILY_DUEL_REWARD_LIMIT = 5
-    DAILY_DEFEND_LOSS_LIMIT = 3     # 被挑战方每日最多被击败 3 次，之后免战
-    MAX_LEVEL_GAP = 5               # 挑战方境界高出对方超过 5 个小境界时禁止决斗
-    DUEL_EXP_MINUTES = 15
-    DUEL_LOOT_MINUTES = 20
-    DUEL_LOSS_EXP_MINUTES = 30      # 败者损失 30 分钟修为，胜者领奖时额外获得其中一半
-
     def __init__(
         self,
         db: DataBase,
@@ -33,19 +26,29 @@ class CombatManager:
         equipment_manager: EquipmentManager,
         pill_manager: PillManager,
         cultivation_mgr: Optional["CultivationManager"] = None,
+        settings: Optional[GameSettings] = None,
     ):
         self.db = db
         self.config_manager = config_manager
         self.equipment_manager = equipment_manager
         self.pill_manager = pill_manager
         self.cultivation_mgr = cultivation_mgr
+        self.settings = settings or GameSettings()
+
+    @property
+    def duel_cooldown_seconds(self) -> int:
+        return int(round(float(self.settings.duel_cooldown_minutes) * 60))
 
     def _exp_minutes(self, player: Player, minutes: float) -> int:
+        if float(minutes) <= 0:
+            return 0
         if self.cultivation_mgr is None:
             return int(120 + player.level_index * 30)
         return self.cultivation_mgr.exp_for_minutes(player.level_index, minutes, player.cultivation_type)
 
     def _gold_minutes(self, player: Player, minutes: float) -> int:
+        if float(minutes) <= 0:
+            return 0
         if self.cultivation_mgr is None:
             return 500
         return self.cultivation_mgr.gold_for_minutes(player.level_index, minutes)
@@ -109,16 +112,20 @@ class CombatManager:
             if not p2:
                 return False, "对方尚未入道，无法决斗。"
 
+            st = self.settings
             now = int(time.time())
             last_duel, _ = await self.db.get_combat_cooldown(user_id)
-            if now - last_duel < self.DUEL_COOLDOWN:
-                return False, f"决斗冷却中，还需等待 {format_duration(self.DUEL_COOLDOWN - (now - last_duel))}。"
+            cooldown = self.duel_cooldown_seconds
+            if now - last_duel < cooldown:
+                return False, f"决斗冷却中，还需等待 {format_duration(cooldown - (now - last_duel))}。"
 
-            if p1.level_index - p2.level_index > self.MAX_LEVEL_GAP:
-                return False, f"以大欺小非君子所为！你的境界高出对方 {p1.level_index - p2.level_index} 个小境界（上限 {self.MAX_LEVEL_GAP}），另寻旗鼓相当的对手吧。"
+            gap = int(st.duel_max_level_gap)
+            if p1.level_index - p2.level_index > gap:
+                return False, f"以大欺小非君子所为！你的境界高出对方 {p1.level_index - p2.level_index} 个小境界（上限 {gap}），另寻旗鼓相当的对手吧。"
             day = today_str()
+            defend_limit = int(st.duel_daily_defend_loss_limit)
             defend_loss = await self.db.get_daily_counter(p2.user_id, "duel_defend_loss", day)
-            if defend_loss >= self.DAILY_DEFEND_LOSS_LIMIT:
+            if defend_limit > 0 and defend_loss >= defend_limit:
                 return False, f"【{p2.user_name}】今日已败阵 {defend_loss} 场，正闭门疗伤（免战），明日再来。"
 
             f1 = self._build_fighter(p1)
@@ -129,23 +136,26 @@ class CombatManager:
                 await self.db.increment_daily_counter(p2.user_id, "duel_defend_loss", day, 1)
 
             # 败者道心受挫：损失 30 分钟修为（不低于 0），每场都生效
-            exp_loss = min(lose_p.experience, self._exp_minutes(lose_p, self.DUEL_LOSS_EXP_MINUTES))
+            exp_loss = min(lose_p.experience, self._exp_minutes(lose_p, st.duel_loss_exp_minutes))
             lose_p.experience -= exp_loss
-            loss_line = f"💔 【{lose_p.user_name}】道心受挫，修为 -{exp_loss:,}"
+            loss_line = f"💔 【{lose_p.user_name}】道心受挫，修为 -{exp_loss:,}" if exp_loss else f"💔 【{lose_p.user_name}】惜败"
 
             # 决斗战利品：按胜者统计每日最多领奖 5 次，杜绝多小号挑衅送死刷大号
+            reward_limit = int(st.duel_daily_reward_limit)
             used = await self.db.get_daily_counter(win_p.user_id, "duel_reward", day)
-            if used < self.DAILY_DUEL_REWARD_LIMIT:
-                loot = max(0, min(int(lose_p.gold * 0.05), self._gold_minutes(lose_p, self.DUEL_LOOT_MINUTES)))
+            if used < reward_limit:
+                loot = max(0, min(
+                    int(lose_p.gold * float(st.duel_loot_gold_ratio)),
+                    self._gold_minutes(lose_p, st.duel_loot_gold_minutes),
+                ))
                 lose_p.gold = max(0, lose_p.gold - loot)
                 win_p.gold += loot
-                exp_bonus = self._exp_minutes(win_p, self.DUEL_EXP_MINUTES) + exp_loss // 2
+                exp_bonus = self._exp_minutes(win_p, st.duel_win_exp_minutes) + int(exp_loss * float(st.duel_winner_exp_share))
                 win_p.experience += exp_bonus
                 await self.db.increment_daily_counter(win_p.user_id, "duel_reward", day, 1)
-                reward_line = f"🏆 【{win_p.user_name}】大获全胜！夺得战利品 {loot:,} 灵石、修为 +{exp_bonus:,}（胜者今日决斗领奖 {used + 1}/{self.DAILY_DUEL_REWARD_LIMIT}）"
+                reward_line = f"🏆 【{win_p.user_name}】大获全胜！夺得战利品 {loot:,} 灵石、修为 +{exp_bonus:,}（胜者今日决斗领奖 {used + 1}/{reward_limit}）"
             else:
-                reward_line = f"🏆 【{win_p.user_name}】大获全胜！（胜者今日决斗领奖次数已满 {self.DAILY_DUEL_REWARD_LIMIT} 次，本场不计战利品）"
-
+                reward_line = f"🏆 【{win_p.user_name}】大获全胜！（胜者今日决斗领奖次数已满 {reward_limit} 次，本场不计战利品）"
 
             await self.db.update_player(win_p)
             await self.db.update_player(lose_p)

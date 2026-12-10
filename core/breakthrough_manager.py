@@ -11,16 +11,9 @@ from .game_settings import GameSettings
 from .pill_manager import PillManager
 
 
-MAX_PITY_BONUS = 45          # 化神前灵草 + 失败悟道保底最高累计 +45% 成功率
-MIN_PITY_BONUS = 25          # 仙境后保底上限不低于 +25%
-
-
-def pity_cap(next_level_index: int) -> int:
-    """悟道保底上限：化神（19）之前 45%，之后每层 -1.25%，最低 25%，避免高阶突破被保底完全抹平。"""
-    lv = int(next_level_index)
-    if lv <= 19:
-        return MAX_PITY_BONUS
-    return int(max(MIN_PITY_BONUS, MAX_PITY_BONUS - (lv - 19) * 1.25))
+def pity_cap(next_level_index: int, settings: Optional[GameSettings] = None) -> int:
+    """悟道保底上限：化神（19）之前为上限（默认 45%），之后每层 -1.25%，最低到最低上限（默认 25%）。"""
+    return (settings or GameSettings()).pity_cap(next_level_index)
 
 
 def level_gains(level_cfg: Dict, cultivation_type: str) -> Dict[str, int]:
@@ -40,9 +33,6 @@ def level_gains(level_cfg: Dict, cultivation_type: str) -> Dict[str, int]:
 
 
 class BreakthroughManager:
-    MAX_PITY_BONUS = MAX_PITY_BONUS
-    FAIL_PITY_STEP = 5    # 每次突破失败积累 +5% 悟道成功率
-
     def __init__(
         self,
         config_manager: ConfigManager,
@@ -62,7 +52,7 @@ class BreakthroughManager:
         nxt = levels[player.level_index + 1]
         req_exp = int(nxt.get("exp_needed", 0))
         base_rate = float(nxt.get("success_rate", 0.6))
-        cap = pity_cap(player.level_index + 1)
+        cap = self.settings.pity_cap(player.level_index + 1)
         pity_bonus = min(cap / 100.0, max(0, player.level_up_rate) / 100.0)
         pill_mults = self.pill_manager.get_active_multipliers(player)
         temp_bonus = float(pill_mults.get("breakthrough_bonus", 0.0))
@@ -152,11 +142,12 @@ class BreakthroughManager:
                 False,
             )
 
-        # 突破失败：损失 10% 当前修为，并积累 +5% 悟道保底成功率
-        exp_loss = max(50, int(player.experience * 0.10))
-        player.experience = max(0, player.experience - exp_loss)
+        # 突破失败：损失一定比例当前修为（默认 10%），并积累悟道保底成功率（默认 +5%）
+        loss_ratio = float(self.settings.breakthrough_fail_exp_loss)
+        exp_loss = min(player.experience, max(50 if loss_ratio > 0 else 0, int(player.experience * loss_ratio)))
+        player.experience -= exp_loss
         cap = info["pity_cap"]
-        player.level_up_rate = min(cap, max(player.level_up_rate, 0) + self.FAIL_PITY_STEP)
+        player.level_up_rate = min(cap, max(player.level_up_rate, 0) + int(self.settings.breakthrough_fail_pity_step))
 
         death_prob = random.uniform(
             self.settings.breakthrough_death_min,

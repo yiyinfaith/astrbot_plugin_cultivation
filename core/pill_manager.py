@@ -13,9 +13,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..config_manager import ConfigManager
 from ..models import Player
+from .game_settings import GameSettings
 
-DOSE_DECAY = (1.0, 0.8, 0.6, 0.4, 0.2)
-DEFAULT_MAX_DOSES = 5
 LEGACY_BREAKTHROUGH_MINUTES = 120
 
 STAT_MULT_KEYS = (
@@ -86,8 +85,21 @@ def _strongest(values: List[float], neutral: float) -> float:
 
 
 class PillManager:
-    def __init__(self, config_manager: ConfigManager):
+    def __init__(self, config_manager: ConfigManager, settings: Optional[GameSettings] = None):
         self.config_manager = config_manager
+        self.settings = settings or GameSettings()
+
+    @property
+    def default_max_doses(self) -> int:
+        return int(self.settings.permanent_max_doses)
+
+    @property
+    def dose_decay(self) -> Tuple[float, ...]:
+        return tuple(self.settings.dose_decay_values) or (1.0,)
+
+    def _decay_text(self, max_doses: int) -> str:
+        decay = self.dose_decay
+        return "/".join(f"{decay[min(i, len(decay) - 1)] * 100:.0f}" for i in range(max(1, max_doses))) + "%"
 
     # ------------------------------------------------------------------ 背包
     def add_pill(self, player: Player, pill_name: str, count: int = 1) -> None:
@@ -242,8 +254,7 @@ class PillManager:
         book = gains.get(key)
         return dict(book) if isinstance(book, dict) else {}
 
-    @staticmethod
-    def max_doses_of(pill: Dict[str, Any]) -> Optional[int]:
+    def max_doses_of(self, pill: Dict[str, Any]) -> Optional[int]:
         """永久类丹药的服用上限。"""
         if pill.get("max_doses") is not None:
             return max(1, int(pill["max_doses"]))
@@ -251,14 +262,12 @@ class PillManager:
         if subtype in ("special", "death_protection"):
             return 1
         if subtype in ("permanent_attribute", "permanent_buff"):
-            return DEFAULT_MAX_DOSES
+            return self.default_max_doses
         return None
 
-    @staticmethod
-    def dose_factor(taken: int) -> float:
-        if taken < len(DOSE_DECAY):
-            return DOSE_DECAY[taken]
-        return DOSE_DECAY[-1]
+    def dose_factor(self, taken: int) -> float:
+        decay = self.dose_decay
+        return decay[min(max(0, int(taken)), len(decay) - 1)]
 
     def doses_taken(self, player: Player, pill_name: str) -> int:
         gains = player.get_permanent_pill_gains()
@@ -475,7 +484,7 @@ class PillManager:
             return False, f"「{pill_name}」需以 {gold_cost:,} 灵石为药引，你的灵石不足。"
 
         gains = player.get_permanent_pill_gains()
-        max_doses = int(pill.get("max_doses") or DEFAULT_MAX_DOSES)
+        max_doses = int(pill.get("max_doses") or self.default_max_doses)
         book = self._dose_book(gains, "_doses")
         taken = int(book.get(pill_name, 0))
         perm_deltas: List[Tuple[str, str, int]] = []
@@ -563,7 +572,7 @@ class PillManager:
             if eff.get("add_mental_power"):
                 perm.append(f"神识 {int(eff['add_mental_power']):+,}")
             if perm:
-                parts.append(f"永久 {'、'.join(perm)}（限 {int(pill.get('max_doses') or DEFAULT_MAX_DOSES)} 颗，逐颗递减）")
+                parts.append(f"永久 {'、'.join(perm)}（限 {int(pill.get('max_doses') or self.default_max_doses)} 颗，逐颗递减）")
             if eff.get("add_breakthrough_bonus"):
                 parts.append(f"破境成功率 {float(eff['add_breakthrough_bonus']):+.0%}（{LEGACY_BREAKTHROUGH_MINUTES} 分钟）")
             if eff.get("add_gold"):
@@ -595,7 +604,7 @@ class PillManager:
             body = "永久 " + "、".join(parts) if parts else ""
             md = self.max_doses_of(pill)
             if md is not None:
-                body += f"（限 {md} 颗，药效逐颗递减 100/80/60/40/20%）"
+                body += f"（限 {md} 颗，药效逐颗 {self._decay_text(md)}）"
             cm = float(pill.get("cultivation_multiplier") or 0)
             if cm:
                 body += f"；副作用：修炼速度 {_fmt_pct(cm)}，持续 {dur} 分钟"

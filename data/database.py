@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextvars
+import datetime
 import json
 import time
 from contextlib import asynccontextmanager
@@ -16,6 +17,7 @@ from astrbot.api import logger
 from ..models import Player, SpiritFarmPlot, SpiritFarmProfile, UserCd, UserStatus
 
 SCHEMA_VERSION = 3
+DAILY_KEEP_DAYS = 8  # 每日计数保留天数（商店刷新周期最长 7 天，留足余量）
 
 # 协程隔离的事务重入深度映射（按 DataBase 实例 id 隔离），彻底杜绝跨协程绕锁
 _TX_DEPTH_VAR: contextvars.ContextVar[Dict[int, int]] = contextvars.ContextVar(
@@ -30,6 +32,7 @@ class DataBase:
         self.db_path = Path(db_path)
         self.conn: Optional[aiosqlite.Connection] = None
         self._write_lock = asyncio.Lock()
+        self._last_prune_day = ""
 
     def _get_tx_depth(self) -> int:
         return _TX_DEPTH_VAR.get().get(id(self), 0)
@@ -50,6 +53,7 @@ class DataBase:
         await self.conn.execute("PRAGMA foreign_keys=ON")
         await self.conn.execute("PRAGMA busy_timeout=10000")
         await self._init_schema()
+        await self.prune_old_records()
 
     async def close(self) -> None:
         if self.conn is not None:
@@ -89,14 +93,18 @@ class DataBase:
             finally:
                 _TX_DEPTH_VAR.reset(tok)
 
-    async def _maybe_commit(self) -> None:
-        if self._get_tx_depth() == 0:
-            await self._require_conn().commit()
+    async def _write(self, sql: str, params: Tuple[Any, ...] = ()) -> aiosqlite.Cursor:
+        """单条写入：事务内直接执行；事务外自行加写锁开短事务，避免提交到别的协程未完成的事务。"""
+        async with self.transaction() as conn:
+            return await conn.execute(sql, params)
 
     async def _init_schema(self) -> None:
         conn = self._require_conn()
         await conn.executescript(
             """
+            DROP TABLE IF EXISTS pending_gifts;
+            DROP TABLE IF EXISTS dual_cultivation;
+
             CREATE TABLE IF NOT EXISTS db_meta (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
@@ -160,27 +168,10 @@ class DataBase:
                 cooldown_until INTEGER NOT NULL DEFAULT 0
             );
 
-            CREATE TABLE IF NOT EXISTS pending_gifts (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                receiver_id TEXT NOT NULL,
-                sender_id TEXT NOT NULL,
-                sender_name TEXT NOT NULL DEFAULT '',
-                item_name TEXT NOT NULL,
-                count INTEGER NOT NULL DEFAULT 1,
-                created_at INTEGER NOT NULL,
-                expires_at INTEGER NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS idx_pending_gifts_receiver ON pending_gifts(receiver_id);
-
             CREATE TABLE IF NOT EXISTS combat_cooldowns (
                 user_id TEXT PRIMARY KEY,
                 last_duel_time INTEGER NOT NULL DEFAULT 0,
                 last_spar_time INTEGER NOT NULL DEFAULT 0
-            );
-
-            CREATE TABLE IF NOT EXISTS dual_cultivation (
-                user_id TEXT PRIMARY KEY,
-                last_dual_time INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS dual_cultivation_requests (
@@ -457,8 +448,7 @@ class DataBase:
             )
 
     async def update_player(self, player: Player) -> None:
-        conn = self._require_conn()
-        await conn.execute(
+        await self._write(
             """
             UPDATE players SET
                 user_name = ?, level_index = ?, cultivation_type = ?, spiritual_root = ?,
@@ -509,7 +499,6 @@ class DataBase:
                 player.user_id,
             ),
         )
-        await self._maybe_commit()
 
     async def delete_player_cascade(self, user_id: str) -> bool:
         async with self.transaction() as conn:
@@ -517,12 +506,7 @@ class DataBase:
             deleted = cur.rowcount > 0
             await conn.execute("DELETE FROM user_cd WHERE user_id = ?", (str(user_id),))
             await conn.execute("DELETE FROM adventure_cooldowns WHERE user_id = ?", (str(user_id),))
-            await conn.execute(
-                "DELETE FROM pending_gifts WHERE receiver_id = ? OR sender_id = ?",
-                (str(user_id), str(user_id)),
-            )
             await conn.execute("DELETE FROM combat_cooldowns WHERE user_id = ?", (str(user_id),))
-            await conn.execute("DELETE FROM dual_cultivation WHERE user_id = ?", (str(user_id),))
             await conn.execute(
                 "DELETE FROM dual_cultivation_requests WHERE from_id = ? OR target_id = ?",
                 (str(user_id), str(user_id)),
@@ -561,10 +545,9 @@ class DataBase:
         scheduled_time: int = 0,
         extra_data: Optional[Dict[str, Any]] = None,
     ) -> None:
-        conn = self._require_conn()
         now = int(time.time())
         extra_json = json.dumps(extra_data or {}, ensure_ascii=False)
-        await conn.execute(
+        await self._write(
             """
             INSERT INTO user_cd (user_id, type, create_time, scheduled_time, extra_data)
             VALUES (?, ?, ?, ?, ?)
@@ -576,7 +559,6 @@ class DataBase:
             """,
             (str(user_id), int(status_type), now, int(scheduled_time), extra_json),
         )
-        await self._maybe_commit()
 
     async def clear_user_cd(self, user_id: str) -> None:
         await self.set_user_cd(user_id, UserStatus.IDLE, 0, {})
@@ -626,8 +608,7 @@ class DataBase:
             return int(row["cooldown_until"]) if row else 0
 
     async def set_adventure_cooldown(self, user_id: str, cooldown_until: int) -> None:
-        conn = self._require_conn()
-        await conn.execute(
+        await self._write(
             """
             INSERT INTO adventure_cooldowns (user_id, cooldown_until)
             VALUES (?, ?)
@@ -635,7 +616,6 @@ class DataBase:
             """,
             (str(user_id), int(cooldown_until)),
         )
-        await self._maybe_commit()
 
     # ==================== 商店货架 ====================
 
@@ -659,8 +639,7 @@ class DataBase:
     async def save_shop_data(
         self, shop_id: str, last_refresh_time: int, items: List[Dict[str, Any]]
     ) -> None:
-        conn = self._require_conn()
-        await conn.execute(
+        await self._write(
             """
             INSERT INTO shop (shop_id, last_refresh_time, current_items)
             VALUES (?, ?, ?)
@@ -670,7 +649,6 @@ class DataBase:
             """,
             (shop_id, int(last_refresh_time), json.dumps(items, ensure_ascii=False)),
         )
-        await self._maybe_commit()
 
     # ==================== 随身灵田（独立解耦表） ====================
 
@@ -683,14 +661,13 @@ class DataBase:
         ) as cur:
             row = await cur.fetchone()
         if not row:
-            await conn.execute(
+            await self._write(
                 """
                 INSERT OR IGNORE INTO spirit_farm_profiles (user_id, unlocked_plots, soil_level)
                 VALUES (?, ?, 1)
                 """,
                 (str(user_id), int(initial_plots)),
             )
-            await self._maybe_commit()
             return SpiritFarmProfile(user_id=str(user_id), unlocked_plots=initial_plots, soil_level=1)
         try:
             locked = json.loads(row["locked_herbs"] or "[]")
@@ -707,8 +684,7 @@ class DataBase:
         )
 
     async def update_farm_profile(self, profile: SpiritFarmProfile) -> None:
-        conn = self._require_conn()
-        await conn.execute(
+        await self._write(
             """
             INSERT INTO spirit_farm_profiles (
                 user_id, unlocked_plots, soil_level,
@@ -732,7 +708,6 @@ class DataBase:
                 json.dumps(profile.locked_items, ensure_ascii=False),
             ),
         )
-        await self._maybe_commit()
 
     async def get_farm_plots(self, user_id: str) -> List[SpiritFarmPlot]:
         conn = self._require_conn()
@@ -770,8 +745,7 @@ class DataBase:
             return result
 
     async def save_farm_plot(self, plot: SpiritFarmPlot) -> None:
-        conn = self._require_conn()
-        await conn.execute(
+        await self._write(
             """
             INSERT INTO spirit_farm_plots (
                 user_id, plot_index, seed_id, plant_time, mature_time,
@@ -805,23 +779,18 @@ class DataBase:
                 int(plot.pests_cleared_at),
             ),
         )
-        await self._maybe_commit()
 
     async def delete_farm_plots_above(self, user_id: str, max_plot_index: int) -> None:
-        conn = self._require_conn()
-        await conn.execute(
+        await self._write(
             "DELETE FROM spirit_farm_plots WHERE user_id = ? AND plot_index > ?",
             (str(user_id), int(max_plot_index)),
         )
-        await self._maybe_commit()
 
     async def delete_farm_plot(self, user_id: str, plot_index: int) -> None:
-        conn = self._require_conn()
-        await conn.execute(
+        await self._write(
             "DELETE FROM spirit_farm_plots WHERE user_id = ? AND plot_index = ?",
             (str(user_id), int(plot_index)),
         )
-        await self._maybe_commit()
 
     async def get_farm_daily(self, user_id: str, day_key: str) -> Tuple[int, int]:
         conn = self._require_conn()
@@ -835,8 +804,7 @@ class DataBase:
     async def increment_farm_daily(
         self, user_id: str, day_key: str, *, water_delta: int = 0, steal_delta: int = 0
     ) -> None:
-        conn = self._require_conn()
-        await conn.execute(
+        await self._write(
             """
             INSERT INTO spirit_farm_daily (user_id, day_key, water_count, steal_count)
             VALUES (?, ?, ?, ?)
@@ -846,7 +814,6 @@ class DataBase:
             """,
             (str(user_id), day_key, int(water_delta), int(steal_delta)),
         )
-        await self._maybe_commit()
 
     async def get_all_farm_summaries(self) -> List[Dict[str, Any]]:
         conn = self._require_conn()
@@ -872,59 +839,6 @@ class DataBase:
 
     # ==================== 赠送 / 战斗冷却 / 双修 / 系统键值 ====================
 
-    async def create_pending_gift(
-        self,
-        receiver_id: str,
-        sender_id: str,
-        sender_name: str,
-        item_name: str,
-        count: int,
-        ttl_seconds: int = 86400,
-    ) -> int:
-        conn = self._require_conn()
-        now = int(time.time())
-        cur = await conn.execute(
-            """
-            INSERT INTO pending_gifts (receiver_id, sender_id, sender_name, item_name, count, created_at, expires_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (str(receiver_id), str(sender_id), sender_name, item_name, int(count), now, now + ttl_seconds),
-        )
-        await self._maybe_commit()
-        return int(cur.lastrowid or 0)
-
-    async def get_pending_gifts(self, receiver_id: str) -> List[Dict[str, Any]]:
-        conn = self._require_conn()
-        now = int(time.time())
-        async with conn.execute(
-            """
-            SELECT * FROM pending_gifts
-            WHERE receiver_id = ? AND expires_at > ?
-            ORDER BY id ASC
-            """,
-            (str(receiver_id), now),
-        ) as cur:
-            return [dict(r) for r in await cur.fetchall()]
-
-    async def get_pending_gift_by_id(self, gift_id: int) -> Optional[Dict[str, Any]]:
-        conn = self._require_conn()
-        async with conn.execute("SELECT * FROM pending_gifts WHERE id = ?", (int(gift_id),)) as cur:
-            row = await cur.fetchone()
-            return dict(row) if row else None
-
-    async def delete_pending_gift(self, gift_id: int) -> None:
-        conn = self._require_conn()
-        await conn.execute("DELETE FROM pending_gifts WHERE id = ?", (int(gift_id),))
-        await self._maybe_commit()
-
-    async def cleanup_expired_requests(self) -> Tuple[int, int]:
-        """清理过期赠送和双修请求，返回 (清理赠送数, 清理双修请求数)。"""
-        now = int(time.time())
-        async with self.transaction() as conn:
-            c1 = await conn.execute("DELETE FROM pending_gifts WHERE expires_at <= ?", (now,))
-            c2 = await conn.execute("DELETE FROM dual_cultivation_requests WHERE expires_at <= ?", (now,))
-            return int(c1.rowcount), int(c2.rowcount)
-
     async def get_combat_cooldown(self, user_id: str) -> Tuple[int, int]:
         conn = self._require_conn()
         async with conn.execute(
@@ -940,8 +854,7 @@ class DataBase:
         old_duel, old_spar = await self.get_combat_cooldown(user_id)
         new_duel = old_duel if duel_time is None else int(duel_time)
         new_spar = old_spar if spar_time is None else int(spar_time)
-        conn = self._require_conn()
-        await conn.execute(
+        await self._write(
             """
             INSERT INTO combat_cooldowns (user_id, last_duel_time, last_spar_time)
             VALUES (?, ?, ?)
@@ -951,47 +864,24 @@ class DataBase:
             """,
             (str(user_id), new_duel, new_spar),
         )
-        await self._maybe_commit()
-
-    async def get_last_dual_time(self, user_id: str) -> int:
-        conn = self._require_conn()
-        async with conn.execute(
-            "SELECT last_dual_time FROM dual_cultivation WHERE user_id = ?",
-            (str(user_id),),
-        ) as cur:
-            row = await cur.fetchone()
-            return int(row["last_dual_time"]) if row else 0
-
-    async def set_last_dual_time(self, user_id: str, ts: int) -> None:
-        conn = self._require_conn()
-        await conn.execute(
-            """
-            INSERT INTO dual_cultivation (user_id, last_dual_time)
-            VALUES (?, ?)
-            ON CONFLICT(user_id) DO UPDATE SET last_dual_time = excluded.last_dual_time
-            """,
-            (str(user_id), int(ts)),
-        )
-        await self._maybe_commit()
 
     async def create_dual_request(
         self, from_id: str, from_name: str, target_id: str, ttl_seconds: int = 300
     ) -> int:
-        conn = self._require_conn()
         now = int(time.time())
-        await conn.execute(
-            "DELETE FROM dual_cultivation_requests WHERE from_id = ? AND target_id = ?",
-            (str(from_id), str(target_id)),
-        )
-        cur = await conn.execute(
-            """
-            INSERT INTO dual_cultivation_requests (from_id, from_name, target_id, created_at, expires_at)
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            (str(from_id), from_name, str(target_id), now, now + ttl_seconds),
-        )
-        await self._maybe_commit()
-        return int(cur.lastrowid or 0)
+        async with self.transaction() as conn:
+            await conn.execute(
+                "DELETE FROM dual_cultivation_requests WHERE from_id = ? AND target_id = ?",
+                (str(from_id), str(target_id)),
+            )
+            cur = await conn.execute(
+                """
+                INSERT INTO dual_cultivation_requests (from_id, from_name, target_id, created_at, expires_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (str(from_id), from_name, str(target_id), now, now + int(ttl_seconds)),
+            )
+            return int(cur.lastrowid or 0)
 
     async def get_latest_dual_request(self, target_id: str) -> Optional[Dict[str, Any]]:
         conn = self._require_conn()
@@ -1008,9 +898,31 @@ class DataBase:
             return dict(row) if row else None
 
     async def delete_dual_request(self, req_id: int) -> None:
-        conn = self._require_conn()
-        await conn.execute("DELETE FROM dual_cultivation_requests WHERE id = ?", (int(req_id),))
-        await self._maybe_commit()
+        await self._write("DELETE FROM dual_cultivation_requests WHERE id = ?", (int(req_id),))
+
+    async def cleanup_expired_requests(self) -> int:
+        """清理过期的双修请求，返回清理条数。"""
+        cur = await self._write(
+            "DELETE FROM dual_cultivation_requests WHERE expires_at <= ?", (int(time.time()),)
+        )
+        return max(0, int(cur.rowcount))
+
+    async def prune_old_records(self, force: bool = False) -> int:
+        """每天最多一次：清理过期双修请求与 DAILY_KEEP_DAYS 天前的每日计数，返回清理行数。"""
+        today = datetime.date.today().isoformat()
+        if not force and self._last_prune_day == today:
+            return 0
+        self._last_prune_day = today
+        cutoff_ts = int(time.time()) - DAILY_KEEP_DAYS * 86400
+        cutoff_day = (datetime.date.today() - datetime.timedelta(days=DAILY_KEEP_DAYS)).isoformat()
+        now = int(time.time())
+        async with self.transaction() as conn:
+            c1 = await conn.execute(
+                "DELETE FROM system_config WHERE key LIKE 'daily:%' AND updated_at < ?", (cutoff_ts,)
+            )
+            c2 = await conn.execute("DELETE FROM spirit_farm_daily WHERE day_key < ?", (cutoff_day,))
+            c3 = await conn.execute("DELETE FROM dual_cultivation_requests WHERE expires_at <= ?", (now,))
+            return sum(max(0, int(c.rowcount)) for c in (c1, c2, c3))
 
     async def get_system_config(self, key: str) -> Optional[str]:
         conn = self._require_conn()
@@ -1019,8 +931,7 @@ class DataBase:
             return str(row["value"]) if row else None
 
     async def set_system_config(self, key: str, value: str) -> None:
-        conn = self._require_conn()
-        await conn.execute(
+        await self._write(
             """
             INSERT INTO system_config (key, value, updated_at)
             VALUES (?, ?, ?)
@@ -1028,7 +939,6 @@ class DataBase:
             """,
             (key, str(value), int(time.time())),
         )
-        await self._maybe_commit()
 
     async def get_daily_counter(self, user_id: str, action: str, day_key: str) -> int:
         val = await self.get_system_config(f"daily:{action}:{user_id}:{day_key}")
@@ -1041,4 +951,5 @@ class DataBase:
         cur = await self.get_daily_counter(user_id, action, day_key)
         nxt = cur + int(delta)
         await self.set_system_config(f"daily:{action}:{user_id}:{day_key}", str(nxt))
+        await self.prune_old_records()
         return nxt
