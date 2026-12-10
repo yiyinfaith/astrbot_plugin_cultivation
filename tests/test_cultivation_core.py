@@ -99,13 +99,17 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
     async def test_shop_buy_equipment_and_alchemy_no_duplication_or_loss(self):
         await run_cmd(self.plugin.cmd_register(FakeEvent("u2", "修仙注册", "丹鼎子")))
         p = await self.plugin.db.get_player("u2")
-        p.gold = 999999
+        p.gold = 10**10  # 货架随机，高阶兵器可达数百万灵石
         p.level_index = 15
         await self.plugin.db.update_player(p)
 
-        # 三阁买兵器：验证不会像旧版那样被覆盖丢失
+        # 商店买兵器：验证不会像旧版那样被覆盖丢失
         _, weapons = await self.plugin.shop_mgr.get_or_refresh_pavilion("weapon_pavilion")
-        wname = weapons[0]["name"]
+        cm = self.plugin.config_manager
+        wname = min(
+            weapons,
+            key=lambda w: int((cm.get_item_by_name(w["name"]) or {}).get("required_level_index", 0)),
+        )["name"]
         ok, msg = await self.plugin.shop_mgr.buy_item("u2", wname, 1)
         self.assertTrue(ok, msg)
         p = await self.plugin.db.get_player("u2")
