@@ -1,6 +1,6 @@
-# 模拟修仙（astrbot_plugin_cultivation）
+# 修仙世界（astrbot_plugin_cultivation）
 
-<img src="https://raw.githubusercontent.com/yiyinfaith/astrbot_plugin_cultivation/main/logo.png" width="96" alt="模拟修仙 Logo" />
+<img src="https://raw.githubusercontent.com/yiyinfaith/astrbot_plugin_cultivation/main/logo.png" width="96" alt="修仙世界 Logo" />
 
 面向 AstrBot v4.30+ 的轻量高互动文字修仙插件。基于 [astrbot_plugin_monixiuxian2](https://github.com/xiaojuwa/astrbot_plugin_monixiuxian2) 深度精简重构：去除冗重系统，保留核心修炼闭关、破境丹道、三阁坊市与切磋双修，合并推出「**统一多风险历练系统**」与 QQ 农场风格的「**独立随身灵田（种草/浇水/偷菜）**」，并内置与 AstrBot 原生风格一致的 **WebUI 管理面板**。
 
@@ -22,12 +22,12 @@
 | 指令 | 说明 |
 | --- | --- |
 | `修仙帮助`（别名 `修仙菜单`） | 查看全部修仙指令 |
-| `修仙入道 [灵修\|体修]`（别名 `修仙注册`） | 踏入仙途，随机灵根，赠送 2 块凡土地块与 2 颗青灵草种 |
+| `修仙注册 [灵修\|体修]` | 踏入仙途，随机灵根，赠送 2 块凡土地块与 2 颗青灵草种 |
 | `修仙状态` | 查看境界、灵根、战力、灵气气血、增益与药园概况 |
 | `修仙签到` | 每日签到领灵石、修为并回满灵气气血 |
 | `修仙闭关` / `修仙出关` | 挂机闭关吐纳与出关结算修为 |
 | `修仙突破信息` / `修仙突破 [破境丹名]` | 查看下阶突破条件与成功率，服破境丹助破境 |
-| `修仙改名 <新道号>` / `修仙重修` | 修改道号，或弃道重修（发送 `修仙重修 确认` 执行） |
+| `修仙改名 <新道号>` / `修仙重开` | 修改道号，或弃道重开（发送 `修仙重开 确认` 执行） |
 
 ### 统一历练系统（保底收菜 + 开盲盒）
 | 指令 | 说明 |
@@ -72,7 +72,7 @@
 
 管理功能已全面收口至 AstrBot 原生插件面板，**不再提供聊天管理员指令**：
 
-- **入口**：AstrBot 管理面板 → 插件管理 → **模拟修仙** → **修仙管理**
+- **入口**：AstrBot 管理面板 → 插件管理 → **修仙世界** → **修仙管理**（页面路径 `/plugin-view/astrbot_plugin_cultivation/dashboard`）
 - **支持板块**：
   - **总览**：修士活跃、灵石总量、随身灵田成熟概览、三阁刷新倒计时、榜单 Top 5
   - **修士管理**：搜索筛选、新建/编辑修士、快捷调资源、删除修士，以及二级子页管理储物戒与丹药背包
@@ -98,11 +98,17 @@
 
 ## 交流与反馈
 
-欢迎加入插件反馈群交流玩法建议或反馈问题：
+使用问题、Bug 反馈和功能建议欢迎加群交流：
 
-| 群聊名称 | 群号 | 扫码加入 |
-| --- | --- | --- |
-| 吟枢苑✨吟窝（插件反馈群） | `1059351824` | <img src="https://raw.githubusercontent.com/yiyinfaith/astrbot_plugin_cultivation/main/assets/qq-group-chat.jpg" width="160" alt="QQ 反馈群二维码" /> |
+<table>
+  <thead>
+    <tr><th>吟枢苑✨吟窝（插件反馈群）</th></tr>
+  </thead>
+  <tbody>
+    <tr><td align="center">群号：1059351824</td></tr>
+    <tr><td align="center"><img src="https://raw.githubusercontent.com/yiyinfaith/astrbot_plugin_cultivation/main/assets/qq-group-chat.jpg" width="260" alt="吟枢苑插件反馈群二维码"></td></tr>
+  </tbody>
+</table>
 
 ---
 

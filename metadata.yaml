@@ -1,15 +1,15 @@
 name: astrbot_plugin_cultivation
-display_name: 模拟修仙
-desc: 轻量高互动的修仙放置插件：涵盖入道双修、闭关破境、三阁坊市、丹道炼制、兵器法宝、统一多风险历练、随身药园灵田（支持开垦改良、群友浇水与偷菜），以及原生 AstrBot 风格内嵌管理面板。
+display_name: 修仙世界
+desc: 轻量高互动的修仙放置插件：涵盖双修、闭关破境、三阁坊市、丹道炼制、兵器法宝、统一多风险历练、随身药园灵田（支持开垦改良、群友浇水与偷菜），以及原生 AstrBot 风格内嵌管理面板。
 short_desc: 轻量高互动修仙插件：闭关破境、三阁炼丹、统一历练、随身灵田偷菜与内嵌管理面板。
-version: 1.0.0
+version: 1.0.1
 author: "一吟Faith"
 logo: logo.png
-category: entertainment
+category: game
 repo: https://github.com/yiyinfaith/astrbot_plugin_cultivation
 astrbot_version: ">=4.30.0,<5"
 views:
-  - name: admin
+  - name: dashboard
     target: plugin_page
     title: 修仙管理
 support_platforms:

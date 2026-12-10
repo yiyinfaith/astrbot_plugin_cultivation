@@ -1,5 +1,5 @@
 /**
- * 模拟修仙 · AstrBot v4.30 内嵌管理面板
+ * 修仙世界 · AstrBot v4.30 内嵌管理面板
  * 纯原生 ES Module 单页应用，通过 window.AstrBotPluginView 与插件后端通信。
  */
 
@@ -298,14 +298,14 @@ function renderSidebar() {
   return `
     <aside class="sidebar">
       <div class="brand">
-        <img src="./logo.png?v=1.0.0" alt="模拟修仙" />
+        <img src="./logo.png?v=1.0.1" alt="修仙世界" />
         <div>
-          <strong>模拟修仙</strong>
+          <strong>修仙世界</strong>
           <span>管理控制台</span>
         </div>
       </div>
       <nav class="nav">${navHtml}</nav>
-      <div class="sidebar-foot">v${esc(state.meta?.version || '1.0.0')}</div>
+      <div class="sidebar-foot">v${esc(state.meta?.version || '1.0.1')}</div>
     </aside>`;
 }
 

@@ -114,7 +114,7 @@ class AdventureManager:
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
 
             cd = await self.db.get_user_cd(user_id)
             if cd.type == UserStatus.CULTIVATING:
@@ -200,7 +200,7 @@ class AdventureManager:
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
             cd = await self.db.get_user_cd(user_id)
             if cd.type != UserStatus.ADVENTURING:
                 return False, "你当前并不在历练途中。"
@@ -214,7 +214,7 @@ class AdventureManager:
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
             cd = await self.db.get_user_cd(user_id)
             if cd.type != UserStatus.ADVENTURING:
                 return False, "你当前没有进行中的历练。"

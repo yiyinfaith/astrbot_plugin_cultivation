@@ -87,7 +87,7 @@ class CombatManager:
             p1 = await self.db.get_player(user_id)
             p2 = await self.db.get_player(target_id)
             if not p1:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
             if not p2:
                 return False, "对方尚未入道，无法切磋。"
 
@@ -120,7 +120,7 @@ class CombatManager:
             p1 = await self.db.get_player(user_id)
             p2 = await self.db.get_player(target_id)
             if not p1:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
             if not p2:
                 return False, "对方尚未入道，无法决斗。"
 

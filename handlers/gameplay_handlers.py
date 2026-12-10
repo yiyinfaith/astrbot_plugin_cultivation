@@ -21,7 +21,7 @@ class GameplayHandlers:
         args = get_command_args(event)
         player = await self.p.db.get_player(uid)
         if not player:
-            yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+            yield event.plain_result("请先发送「修仙注册」踏入仙途。")
             return
 
         if not args:
@@ -71,7 +71,7 @@ class GameplayHandlers:
         uid = str(event.get_sender_id())
         player = await self.p.db.get_player(uid)
         if not player:
-            yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+            yield event.plain_result("请先发送「修仙注册」踏入仙途。")
             return
         yield event.plain_result(self.p.farm_mgr.format_seed_shop(player))
 

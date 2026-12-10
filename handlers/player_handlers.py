@@ -19,16 +19,16 @@ class PlayerHandlers:
 
     async def handle_help(self, event):
         lines = [
-            "🪷 【模拟修仙 · 指令速查】",
+            "🪷 【修仙世界 · 指令速查】",
             "（所有指令统一以「修仙」开头，管理员面板在 AstrBot 插件详情页「修仙管理」）",
             "",
             "【基础与修炼】",
-            "• 修仙入道 [灵修|体修] — 踏入仙途（别名：修仙注册）",
+            "• 修仙注册 [灵修|体修] — 踏入仙途开启修行",
             "• 修仙状态 — 查看境界、属性、战力与状态",
             "• 修仙签到 — 每日签到领灵石与修为",
             "• 修仙闭关 / 修仙出关 — 挂机吐纳修炼",
             "• 修仙突破信息 / 修仙突破 [破境丹] — 查看并尝试破境",
-            "• 修仙改名 <新道号> / 修仙重修 — 修改道号或弃道重修",
+            "• 修仙改名 <新道号> / 修仙重开 — 修改道号或弃道重开",
             "",
             "【历练系统（统一挂机开盲盒）】",
             "• 修仙历练 [地图] [短途|中途|长途] — 查看地图或启程历练",
@@ -88,7 +88,7 @@ class PlayerHandlers:
         uid = str(event.get_sender_id())
         player = await self.p.db.get_player(uid)
         if not player:
-            yield event.plain_result("你尚未入道，请先发送「修仙入道 [灵修|体修]」。")
+            yield event.plain_result("你尚未入道，请先发送「修仙注册 [灵修|体修]」。")
             return
 
         cd = await self.p.db.get_user_cd(uid)
@@ -140,7 +140,7 @@ class PlayerHandlers:
         async with self.p.db.transaction():
             player = await self.p.db.get_player(uid)
             if not player:
-                yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+                yield event.plain_result("请先发送「修仙注册」踏入仙途。")
                 return
             if player.last_check_in_date == today:
                 yield event.plain_result("你今天已经签到领过俸禄啦，明日再来吧！")
@@ -178,7 +178,7 @@ class PlayerHandlers:
         async with self.p.db.transaction():
             player = await self.p.db.get_player(uid)
             if not player:
-                yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+                yield event.plain_result("请先发送「修仙注册」踏入仙途。")
                 return
             dup = await self.p.db.get_player_by_name(new_name)
             if dup and dup.user_id != uid:
@@ -194,7 +194,7 @@ class PlayerHandlers:
         async with self.p.db.transaction():
             player = await self.p.db.get_player(uid)
             if not player:
-                yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+                yield event.plain_result("请先发送「修仙注册」踏入仙途。")
                 return
             cd = await self.p.db.get_user_cd(uid)
             if cd.type == UserStatus.CULTIVATING:
@@ -222,7 +222,7 @@ class PlayerHandlers:
         async with self.p.db.transaction():
             player = await self.p.db.get_player(uid)
             if not player:
-                yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+                yield event.plain_result("请先发送「修仙注册」踏入仙途。")
                 return
             cd = await self.p.db.get_user_cd(uid)
             if cd.type != UserStatus.CULTIVATING or player.cultivation_start_time <= 0:
@@ -261,8 +261,8 @@ class PlayerHandlers:
         confirm = bool(args and args[0] == "确认")
         if not confirm:
             yield event.plain_result(
-                "⚠️ 弃道重修将清空当前境界、修为、灵石、储物戒与药园数据，重新随机灵根！\n"
-                "若确定重修，请发送：「修仙重修 确认」或「修仙重修 确认 体修」"
+                "⚠️ 弃道重开将清空当前境界、修为、灵石、储物戒与药园数据，重新随机灵根！\n"
+                "若确定重开，请发送：「修仙重开 确认」或「修仙重开 确认 体修」"
             )
             return
 
@@ -279,7 +279,7 @@ class PlayerHandlers:
 
         old = await self.p.db.get_player(uid)
         if not old:
-            yield event.plain_result("你尚未入道，直接发送「修仙入道」即可。")
+            yield event.plain_result("你尚未入道，直接发送「修仙注册」即可。")
             return
         old_name = old.user_name
 
@@ -290,7 +290,7 @@ class PlayerHandlers:
 
         speed = self.p.cultivation_mgr.get_root_speed(new_player.spiritual_root)
         yield event.plain_result(
-            f"🔄 【弃道重修成功】\n"
+            f"🔄 【弃道重开成功】\n"
             f"【{new_player.user_name}】散尽旧功，重入【{new_player.cultivation_type}】大道！\n"
             f"新灵根：{new_player.spiritual_root}（{speed:.1f}x）｜初始灵石：{new_player.gold:,}"
         )
@@ -299,7 +299,7 @@ class PlayerHandlers:
         uid = str(event.get_sender_id())
         player = await self.p.db.get_player(uid)
         if not player:
-            yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+            yield event.plain_result("请先发送「修仙注册」踏入仙途。")
             return
         info = self.p.breakthrough_mgr.get_breakthrough_info(player)
         if info.get("maxed"):
@@ -328,7 +328,7 @@ class PlayerHandlers:
         async with self.p.db.transaction():
             player = await self.p.db.get_player(uid)
             if not player:
-                yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+                yield event.plain_result("请先发送「修仙注册」踏入仙途。")
                 return
             cd = await self.p.db.get_user_cd(uid)
             if cd.type != UserStatus.IDLE:

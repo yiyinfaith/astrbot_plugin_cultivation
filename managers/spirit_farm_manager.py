@@ -64,7 +64,7 @@ class SpiritFarmManager:
         is_self = uid == str(viewer_id)
         player = await self.db.get_player(uid)
         if not player:
-            return "请先发送「修仙入道」踏入仙途。" if is_self else "对方尚未入道，没有随身药园。"
+            return "请先发送「修仙注册」踏入仙途。" if is_self else "对方尚未入道，没有随身药园。"
 
         profile = await self.db.get_or_create_farm_profile(uid, self.initial_plots)
         plots = await self.db.get_farm_plots(uid)
@@ -119,7 +119,7 @@ class SpiritFarmManager:
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
             seed = self.config_manager.get_seed_by_name(seed_query)
             if not seed:
                 return False, f"未找到种子「{seed_query}」，请发送「修仙种子」查看目录。"
@@ -147,7 +147,7 @@ class SpiritFarmManager:
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
             seed = self.config_manager.get_seed_by_name(seed_query)
             if not seed:
                 return False, f"未找到种子「{seed_query}」，请发送「修仙种子」查看目录。"
@@ -205,7 +205,7 @@ class SpiritFarmManager:
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
             profile = await self.db.get_or_create_farm_profile(user_id, self.initial_plots)
             plots = await self.db.get_farm_plots(user_id)
             now = int(time.time())
@@ -266,7 +266,7 @@ class SpiritFarmManager:
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
             profile = await self.db.get_or_create_farm_profile(user_id, self.initial_plots)
             if profile.unlocked_plots >= self.max_plots:
                 return False, f"你的随身药园已开垦至上限（{self.max_plots} 块），无需再扩建！"
@@ -297,7 +297,7 @@ class SpiritFarmManager:
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
             profile = await self.db.get_or_create_farm_profile(user_id, self.initial_plots)
             soils = self.cfg.get("soil_levels", [])
             max_lv = max(int(s["level"]) for s in soils) if soils else 4
@@ -330,7 +330,7 @@ class SpiritFarmManager:
             actor = await self.db.get_player(actor_id)
             target = await self.db.get_player(target_id)
             if not actor:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
             if not target:
                 return False, "对方尚未入道，没有随身药园。"
 
@@ -389,7 +389,7 @@ class SpiritFarmManager:
             thief = await self.db.get_player(thief_id)
             target = await self.db.get_player(target_id)
             if not thief:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
             if not target:
                 return False, "对方尚未入道，没有药园可偷。"
 
@@ -471,7 +471,7 @@ class SpiritFarmManager:
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
             info = self.config_manager.get_herb_info(herb_name)
             if not info:
                 return False, f"「{herb_name}」不是可服用的灵田灵草。"
@@ -502,7 +502,7 @@ class SpiritFarmManager:
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
             items = player.get_storage_ring_items()
 
             if herb_query.strip() in ("全部", "所有", "all"):

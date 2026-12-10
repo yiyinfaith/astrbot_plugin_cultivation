@@ -53,7 +53,7 @@ class AlchemyManager:
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
             recipe = self._find_recipe(recipe_query)
             if not recipe:
                 return False, f"未找到丹方「{recipe_query}」，请发送「修仙丹方」查看。"

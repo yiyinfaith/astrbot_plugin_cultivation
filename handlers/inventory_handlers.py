@@ -27,7 +27,7 @@ class InventoryHandlers:
         uid = str(event.get_sender_id())
         player = await self.p.db.get_player(uid)
         if not player:
-            yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+            yield event.plain_result("请先发送「修仙注册」踏入仙途。")
             return
         techs = player.get_techniques_list()
         lines = [
@@ -50,7 +50,7 @@ class InventoryHandlers:
         async with self.p.db.transaction():
             player = await self.p.db.get_player(uid)
             if not player:
-                yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+                yield event.plain_result("请先发送「修仙注册」踏入仙途。")
                 return
             ok, msg = self.p.equipment_mgr.equip(player, args[0])
             if ok:
@@ -66,7 +66,7 @@ class InventoryHandlers:
         async with self.p.db.transaction():
             player = await self.p.db.get_player(uid)
             if not player:
-                yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+                yield event.plain_result("请先发送「修仙注册」踏入仙途。")
                 return
             ok, msg = self.p.equipment_mgr.unequip(player, args[0])
             if ok:
@@ -79,7 +79,7 @@ class InventoryHandlers:
         uid = str(event.get_sender_id())
         player = await self.p.db.get_player(uid)
         if not player:
-            yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+            yield event.plain_result("请先发送「修仙注册」踏入仙途。")
             return
         inv = player.get_pills_inventory()
         if not inv:
@@ -104,7 +104,7 @@ class InventoryHandlers:
         async with self.p.db.transaction():
             player = await self.p.db.get_player(uid)
             if not player:
-                yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+                yield event.plain_result("请先发送「修仙注册」踏入仙途。")
                 return
             ok, msg = self.p.pill_mgr.use_pill(player, pill_name, count)
             if ok:
@@ -135,7 +135,7 @@ class InventoryHandlers:
         uid = str(event.get_sender_id())
         player = await self.p.db.get_player(uid)
         if not player:
-            yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+            yield event.plain_result("请先发送「修仙注册」踏入仙途。")
             return
         yield event.plain_result(self.p.alchemy_mgr.format_recipes(player))
 
@@ -224,7 +224,7 @@ class InventoryHandlers:
 
         player = await self.p.db.get_player(uid)
         if not player:
-            yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+            yield event.plain_result("请先发送「修仙注册」踏入仙途。")
             return
         items = player.get_storage_ring_items()
         cap = self.p.ring_mgr.get_capacity(player)
@@ -266,7 +266,7 @@ class InventoryHandlers:
         async with self.p.db.transaction():
             player = await self.p.db.get_player(uid)
             if not player:
-                yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+                yield event.plain_result("请先发送「修仙注册」踏入仙途。")
                 return
             ok, msg = self.p.ring_mgr.upgrade_ring(player, args[0])
             if ok:
@@ -283,7 +283,7 @@ class InventoryHandlers:
         async with self.p.db.transaction():
             player = await self.p.db.get_player(uid)
             if not player:
-                yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+                yield event.plain_result("请先发送「修仙注册」踏入仙途。")
                 return
             ok, msg = self.p.ring_mgr.remove_item(player, args[0], cnt)
             if ok:
@@ -299,7 +299,7 @@ class InventoryHandlers:
             return
         player = await self.p.db.get_player(uid)
         if not player:
-            yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+            yield event.plain_result("请先发送「修仙注册」踏入仙途。")
             return
         found = self.p.ring_mgr.search_items(player, args[0])
         if not found:
@@ -329,7 +329,7 @@ class InventoryHandlers:
             sender = await self.p.db.get_player(uid)
             receiver = await self.p.db.get_player(target_id)
             if not sender:
-                yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+                yield event.plain_result("请先发送「修仙注册」踏入仙途。")
                 return
             if not receiver:
                 yield event.plain_result("对方尚未入道，无法赠予。")
@@ -363,7 +363,7 @@ class InventoryHandlers:
         async with self.p.db.transaction():
             player = await self.p.db.get_player(uid)
             if not player:
-                yield event.plain_result("请先发送「修仙入道」踏入仙途。")
+                yield event.plain_result("请先发送「修仙注册」踏入仙途。")
                 return
             gifts = await self.p.db.get_pending_gifts(uid)
             if not gifts:

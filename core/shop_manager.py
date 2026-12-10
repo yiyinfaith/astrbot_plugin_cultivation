@@ -163,7 +163,7 @@ class ShopManager:
         async with self.db.transaction():
             player = await self.db.get_player(user_id)
             if not player:
-                return False, "请先发送「修仙入道」踏入仙途。"
+                return False, "请先发送「修仙注册」踏入仙途。"
 
             found_shop_id: Optional[str] = None
             found_items: List[Dict[str, Any]] = []

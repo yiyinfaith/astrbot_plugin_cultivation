@@ -38,7 +38,7 @@ class CommandAndPanelStaticTests(unittest.TestCase):
                 self.assertNotIn(word, name, f"待删系统关键词 {word} 不应出现在指令 {name} 中")
 
     def test_frontend_endpoints_and_i18n_match_backend(self):
-        app_js = (PLUGIN_ROOT / "views" / "admin" / "app.js").read_text(encoding="utf-8")
+        app_js = (PLUGIN_ROOT / "views" / "dashboard" / "app.js").read_text(encoding="utf-8")
         self.assertIn("AstrBotPluginView", app_js)
         self.assertNotIn("fetch(", app_js, "前端禁止直接调用 fetch，必须走 AstrBotPluginView bridge")
 
@@ -55,11 +55,13 @@ class CommandAndPanelStaticTests(unittest.TestCase):
             (PLUGIN_ROOT / ".astrbot-plugin" / "i18n" / "zh-CN.json").read_text(encoding="utf-8")
         )
         self.assertIn("views", zh_i18n)
-        self.assertIn("admin", zh_i18n["views"])
+        self.assertIn("dashboard", zh_i18n["views"])
 
         meta_text = (PLUGIN_ROOT / "metadata.yaml").read_text(encoding="utf-8")
-        self.assertIn("name: admin", meta_text)
+        self.assertIn("name: dashboard", meta_text)
         self.assertIn("target: plugin_page", meta_text)
+        self.assertIn("category: game", meta_text)
+        self.assertIn("display_name: 修仙世界", meta_text)
 
     def test_conf_schema_matches_game_settings(self):
         schema = json.loads((PLUGIN_ROOT / "_conf_schema.json").read_text(encoding="utf-8"))

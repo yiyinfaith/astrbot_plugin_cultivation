@@ -1,4 +1,4 @@
-"""模拟修仙插件的 AstrBot v4.30 内嵌管理面板后端接口。"""
+"""修仙世界插件的 AstrBot v4.30 内嵌管理面板后端接口。"""
 
 from __future__ import annotations
 

@@ -37,7 +37,7 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self._tmp.cleanup()
 
     async def test_register_checkin_cultivation_and_breakthrough_consumes_pill(self):
-        ev1 = FakeEvent("u1", "修仙入道 灵修", "青云子")
+        ev1 = FakeEvent("u1", "修仙注册 灵修", "青云子")
         res = await run_cmd(self.plugin.cmd_register(ev1))
         self.assertIn("踏入仙途", res[0])
 
@@ -95,7 +95,7 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(p_after.get_pills_inventory().get(bt_pill["name"], 0), 0)
 
     async def test_shop_buy_equipment_and_alchemy_no_duplication_or_loss(self):
-        await run_cmd(self.plugin.cmd_register(FakeEvent("u2", "修仙入道", "丹鼎子")))
+        await run_cmd(self.plugin.cmd_register(FakeEvent("u2", "修仙注册", "丹鼎子")))
         p = await self.plugin.db.get_player("u2")
         p.gold = 999999
         p.level_index = 15
@@ -134,7 +134,7 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(p.get_pills_inventory().get("炼气丹"), 1)
 
     async def test_unified_adventure_risk_scaling_and_outcomes(self):
-        await run_cmd(self.plugin.cmd_register(FakeEvent("u3", "修仙入道", "行者")))
+        await run_cmd(self.plugin.cmd_register(FakeEvent("u3", "修仙注册", "行者")))
         mgr = self.plugin.adventure_mgr
         m1, m5 = mgr.maps[0], mgr.maps[-1]
         e1s, d1s, _ = mgr.calc_probabilities(m1, mgr.durations["short"])
@@ -170,8 +170,8 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("收益减半", fin_msg2)
 
     async def test_spirit_farm_qq_farm_loop_water_steal_and_consume(self):
-        await run_cmd(self.plugin.cmd_register(FakeEvent("f1", "修仙入道", "药农甲")))
-        await run_cmd(self.plugin.cmd_register(FakeEvent("f2", "修仙入道", "妙手乙")))
+        await run_cmd(self.plugin.cmd_register(FakeEvent("f1", "修仙注册", "药农甲")))
+        await run_cmd(self.plugin.cmd_register(FakeEvent("f2", "修仙注册", "妙手乙")))
         fm = self.plugin.farm_mgr
 
         # 1. 开垦第3块地 + 改良至灵土
@@ -238,8 +238,8 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(f1_after_sell.gold, gold_before_sell)
 
     async def test_dual_cultivation_and_pvp_with_at_component(self):
-        await run_cmd(self.plugin.cmd_register(FakeEvent("c1", "修仙入道", "剑修甲")))
-        await run_cmd(self.plugin.cmd_register(FakeEvent("c2", "修仙入道", "体修乙")))
+        await run_cmd(self.plugin.cmd_register(FakeEvent("c1", "修仙注册", "剑修甲")))
+        await run_cmd(self.plugin.cmd_register(FakeEvent("c2", "修仙注册", "体修乙")))
 
         # 使用 AstrBot At 组件发起双修与接受
         r1 = await run_cmd(self.plugin.cmd_dual_request(FakeEvent("c1", "修仙双修", at_ids=["c2"])))

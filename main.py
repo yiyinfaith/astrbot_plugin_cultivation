@@ -1,4 +1,4 @@
-"""模拟修仙插件主入口（AstrBot v4.30+ 规范，无废弃 @register、全指令统一「修仙」前缀、内嵌 WebUI 管理面板）。"""
+"""修仙世界插件主入口（AstrBot v4.30+ 规范，全指令统一「修仙」前缀、内嵌 WebUI 管理面板）。"""
 
 from __future__ import annotations
 
@@ -28,11 +28,11 @@ from .managers.spirit_farm_manager import SpiritFarmManager
 from .webui import CultivationAdminAPI
 
 PLUGIN_NAME = "astrbot_plugin_cultivation"
-PLUGIN_VERSION = "1.0.0"
+PLUGIN_VERSION = "1.0.1"
 
 
 class CultivationPlugin(Star):
-    """模拟修仙主插件"""
+    """修仙世界主插件"""
 
     def __init__(self, context: Context, config: AstrBotConfig | None = None):
         super().__init__(context)
@@ -134,7 +134,7 @@ class CultivationPlugin(Star):
         async for r in self._guard(event, self.player_h.handle_help(event)):
             yield r
 
-    @filter.command("修仙入道", alias={"修仙注册"})
+    @filter.command("修仙注册")
     async def cmd_register(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.player_h.handle_register(event)):
             yield r
@@ -164,7 +164,7 @@ class CultivationPlugin(Star):
         async for r in self._guard(event, self.player_h.handle_end_cultivation(event)):
             yield r
 
-    @filter.command("修仙重修")
+    @filter.command("修仙重开")
     async def cmd_rebirth(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.player_h.handle_rebirth(event)):
             yield r
