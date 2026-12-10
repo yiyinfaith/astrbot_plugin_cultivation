@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/yiyinfaith/astrbot_plugin_cultivation/main/logo.png" width="96" alt="修仙世界 Logo" />
 
-面向 AstrBot v4.30+ 的轻量高互动文字修仙插件。基于 [astrbot_plugin_monixiuxian2](https://github.com/xiaojuwa/astrbot_plugin_monixiuxian2) 深度精简重构：去除冗重系统，保留核心修炼闭关、破境丹道、坊市商店与决斗双修，合并推出「**统一多风险历练系统**」与 QQ 农场风格的「**独立随身灵田（种草/浇水/偷菜）**」，并内置与 AstrBot 原生风格一致的 **WebUI 管理面板**。
+面向 AstrBot v4.30+ 的轻量高互动文字修仙插件。基于核心修炼闭关、破境丹道、坊市商店与决斗双修，合并推出「**独立随身灵田（种草/浇水/偷菜）**」，并内置与 AstrBot 原生风格一致的 **WebUI 管理面板**。
 
 ---
 
