@@ -39,14 +39,20 @@ class CommandAndPanelStaticTests(unittest.TestCase):
         for must_have in (
             "修仙除虫",
             "修仙铲除",
-            "修仙锁草",
-            "修仙解草",
+            "修仙锁定",
+            "修仙解锁",
+            "修仙商店",
+            "修仙背包",
+            "修仙搜索",
             "修仙灵草",
             "修仙出售",
             "修仙接受双修",
             "修仙拒绝双修",
         ):
             self.assertIn(must_have, cmd_names)
+        for removed in ("修仙重开", "修仙丹阁", "修仙器阁", "修仙百宝阁", "修仙储物戒", "修仙搜物",
+                        "修仙丹药信息", "修仙锁草", "修仙解草", "修仙切磋"):
+            self.assertNotIn(removed, cmd_names)
         # 确认已删子系统未残留指令
         forbidden = ["宗门", "世界Boss", "Boss", "传承", "悬赏", "银行", "贷款", "灵眼", "洞天", "探索秘境"]
         for word in forbidden:

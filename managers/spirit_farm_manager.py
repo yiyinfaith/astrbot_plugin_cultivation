@@ -1,4 +1,4 @@
-"""独立随身药园灵田系统（QQ农场偷菜 + 2.5D 土地可视化 + 除虫/铲除/锁草）。"""
+"""独立随身药园灵田系统（QQ农场偷菜 + 2.5D 土地可视化 + 除虫/铲除）。"""
 
 from __future__ import annotations
 
@@ -236,7 +236,7 @@ class SpiritFarmManager:
         if not player:
             return "请先发送「修仙注册」踏入仙途。"
         profile = await self.db.get_or_create_farm_profile(user_id, self.initial_plots)
-        locked = set(profile.locked_herbs)
+        locked = set(profile.locked_items)
         items = player.get_storage_ring_items()
 
         rows: List[str] = []
@@ -257,12 +257,12 @@ class SpiritFarmManager:
                 f"• {lk}{rare}{hname} ×{qty}｜卖 {info['sell_price']}石/株｜吃 +{info['eat_exp']}修为{bt}"
             )
         if not rows:
-            return "🌿 你的储物戒中目前还没有灵田灵草，快去「修仙种植」和「修仙收获」吧！"
+            return "🌿 你的背包中目前还没有灵田灵草，快去「修仙种植」和「修仙收获」吧！"
         lines = [
             f"🌿 【{player.user_name}的灵草仓库】总估值：{total_val:,} 灵石",
             *rows,
             "",
-            "快捷操作：修仙服用灵草 <名> [数]｜修仙出售灵草 <名|全部>｜修仙锁草/修仙解草 <名>",
+            "快捷操作：修仙服用灵草 <名> [数]｜修仙出售灵草 <名|全部>｜修仙锁定/修仙解锁 <名>",
         ]
         return "\n".join(lines)
 
@@ -323,7 +323,7 @@ class SpiritFarmManager:
             await self.db.update_player(player)
             return (
                 True,
-                f"🌱 购得【{seed['seed_name']}】x{count}（消耗 {cost:,} 灵石，剩余 {player.gold:,}），已存入储物戒。\n发送「修仙种植 {seed['seed_name']}」即可下种！",
+                f"🌱 购得【{seed['seed_name']}】x{count}（消耗 {cost:,} 灵石，剩余 {player.gold:,}），已放入背包。\n发送「修仙种植 {seed['seed_name']}」即可下种！",
             )
 
     async def plant_seed(self, user_id: str, seed_query: str, count: Optional[int] = None) -> Tuple[bool, str]:
@@ -338,7 +338,7 @@ class SpiritFarmManager:
             seed_name = seed["seed_name"]
             have = self.ring_manager.get_item_count(player, seed_name)
             if have <= 0:
-                return False, f"储物戒中没有【{seed_name}】，请先发送「修仙买种子 {seed_name}」购买。"
+                return False, f"背包中没有【{seed_name}】，请先发送「修仙买种子 {seed_name}」购买。"
 
             profile = await self.db.get_or_create_farm_profile(user_id, self.initial_plots)
             plots = await self.db.get_farm_plots(user_id)
@@ -462,7 +462,7 @@ class SpiritFarmManager:
             gain_str = "、".join(f"{k} x{v}" for k, v in gained_herbs.items())
             lines = [
                 f"🧺 【药园丰收】一键收获了 {len(mature_plots)} 块灵田！",
-                f"收获灵草：{gain_str}（已存入储物戒）",
+                f"收获灵草：{gain_str}（已放入背包）",
             ]
             if rare_hits:
                 lines.append(f"✨ 灵土孕奇变异，额外喜获：{'、'.join(rare_hits)}！")
@@ -759,35 +759,10 @@ class SpiritFarmManager:
                 True,
                 (
                     f"🥷 【顺手牵羊成功】\n"
-                    f"你趁【{target.user_name}】闭关打盹，悄咪咪摸进 {chosen.plot_index} 号地顺走了【{herb_name}】x1（已存入储物戒）！\n"
+                    f"你趁【{target.user_name}】闭关打盹，悄咪咪摸进 {chosen.plot_index} 号地顺走了【{herb_name}】x1（已放入背包）！\n"
                     f"今日偷菜：{steal_used + 1}/{self.settings.farm_daily_steal_limit}"
                 ),
             )
-
-    async def lock_herb(self, user_id: str, herb_query: str, *, lock: bool) -> Tuple[bool, str]:
-        async with self.db.transaction():
-            player = await self.db.get_player(user_id)
-            if not player:
-                return False, "请先发送「修仙注册」踏入仙途。"
-            info = self.config_manager.get_herb_info(herb_query)
-            if not info:
-                return False, f"「{herb_query}」不是灵田灵草，无法{'加锁' if lock else '解锁'}。"
-            hname = info["name"]
-            profile = await self.db.get_or_create_farm_profile(user_id, self.initial_plots)
-            locked = list(profile.locked_herbs)
-            if lock:
-                if hname in locked:
-                    return False, f"【{hname}】已在保护锁中，一键出售时会自动跳过。"
-                locked.append(hname)
-                profile.locked_herbs = locked
-                await self.db.update_farm_profile(profile)
-                return True, f"🔒 已为【{hname}】加锁！执行「修仙出售灵草 全部」时会自动跳过它。"
-            if hname not in locked:
-                return False, f"【{hname}】并未加锁。"
-            locked.remove(hname)
-            profile.locked_herbs = locked
-            await self.db.update_farm_profile(profile)
-            return True, f"🔓 已解除【{hname}】的出售保护锁。"
 
     async def eat_herb(self, user_id: str, herb_name: str, count: int = 1) -> Tuple[bool, str]:
         count = max(1, min(999, int(count)))
@@ -800,7 +775,7 @@ class SpiritFarmManager:
                 return False, f"「{herb_name}」不是可服用的灵田灵草。"
             have = self.ring_manager.get_item_count(player, herb_name)
             if have < count:
-                return False, f"储物戒中【{herb_name}】不足（拥有 {have}，需要 {count}）。"
+                return False, f"背包中【{herb_name}】不足（拥有 {have}，需要 {count}）。"
 
             self.ring_manager.remove_item(player, herb_name, count)
             exp_gain = int(info["eat_exp"]) * count
@@ -832,7 +807,7 @@ class SpiritFarmManager:
             if not player:
                 return False, "请先发送「修仙注册」踏入仙途。"
             profile = await self.db.get_or_create_farm_profile(user_id, self.initial_plots)
-            locked_set = set(profile.locked_herbs)
+            locked_set = set(profile.locked_items)
             items = player.get_storage_ring_items()
 
             if herb_query.strip() in ("全部", "所有", "all"):
@@ -855,8 +830,8 @@ class SpiritFarmManager:
                     sold_lines.append(f"{hname}×{qty}({gain:,})")
                 if not sold_lines:
                     if skipped_locked:
-                        return False, f"储物戒中所有灵草均已加锁（{'、'.join(skipped_locked)}），可先发「修仙解草」后再卖。"
-                    return False, "储物戒中目前没有可出售的灵草。"
+                        return False, f"背包中所有灵草均已加锁（{'、'.join(skipped_locked)}），可先发「修仙解锁 <名>」后再卖。"
+                    return False, "背包中目前没有可出售的灵草。"
                 player.gold += total_gold
                 await self.db.update_player(player)
                 skip_note = f"\n🔒 已跳过加锁灵草：{'、'.join(skipped_locked)}" if skipped_locked else ""
@@ -870,10 +845,10 @@ class SpiritFarmManager:
                 return False, f"「{herb_query}」不是灵田灵草，若想一键卖出全部灵草请发送「修仙出售灵草 全部」。"
             hname = info["name"]
             if hname in locked_set:
-                return False, f"【{hname}】已加锁保护，请先发送「修仙解草 {hname}」后再出售。"
+                return False, f"【{hname}】已锁定，请先发送「修仙解锁 {hname}」后再出售。"
             have = items.get(hname, 0)
             if have <= 0:
-                return False, f"储物戒中没有【{hname}】。"
+                return False, f"背包中没有【{hname}】。"
             sell_cnt = have if count is None else min(have, max(1, int(count)))
             gain = int(info["sell_price"]) * sell_cnt
             self.ring_manager.remove_item(player, hname, sell_cnt)

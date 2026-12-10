@@ -78,7 +78,7 @@ class AlchemyManager:
                 if have < total_need:
                     return (
                         False,
-                        f"储物戒中【{mat_name}】不足！需要 {total_need}，当前仅有 {have}（可通过随身灵田种植获取）。",
+                        f"背包中【{mat_name}】不足！需要 {total_need}，当前仅有 {have}（可通过随身灵田种植获取）。",
                     )
 
             player.gold -= gold_need

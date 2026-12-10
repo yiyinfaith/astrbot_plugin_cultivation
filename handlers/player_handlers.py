@@ -1,4 +1,4 @@
-"""基础角色、修炼、签到、重开与突破指令处理器（严禁在事务块内 yield）。"""
+"""基础角色、修炼、签到与突破指令处理器（严禁在事务块内 yield）。"""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ class PlayerHandlers:
             "• 修仙签到 — 每日签到领灵石与修为",
             "• 修仙闭关 / 修仙出关 — 挂机吐纳修炼",
             "• 修仙突破信息 / 修仙突破 [破境丹] — 查看并尝试破境",
-            "• 修仙改名 <新道号> / 修仙重开 — 修改道号或弃道重开",
+            "• 修仙改名 <新道号> — 修改道号",
             "• 修仙飞升 — 圆满后转世重修，保留物品并获永久全属性加成",
             "",
             "【历练系统】",
@@ -58,15 +58,16 @@ class PlayerHandlers:
             "• 修仙开垦灵田 / 修仙改良灵土 — 扩地与升级土质（升级瞬熟灵草）",
             "• 修仙浇水 @道友 / 修仙偷菜 @道友 — 施灵雨互助与顺手牵羊",
             "• 修仙服用灵草 <名> [数] / 修仙出售灵草 <名|全部> [数]",
-            "• 修仙灵草 / 修仙锁草 <名> / 修仙解草 <名> — 灵草速览与防误卖保护",
+            "• 修仙灵草 — 灵草速览（单价、修为与锁定状态）",
             "",
-            "【三阁、丹道与储物戒】",
-            "• 修仙丹阁 / 修仙器阁 / 修仙百宝阁 / 修仙购买 <名> [数]",
-            "• 修仙丹药 / 修仙服丹 <名> [数] / 修仙丹药信息 <名>",
+            "【商店、丹道与背包】",
+            "• 修仙商店 [丹药|兵器|百宝] / 修仙购买 <名> [数]",
+            "• 修仙丹药 / 修仙服丹 <名> [数]",
             "• 修仙丹方 / 修仙炼丹 <丹名> [次数]",
             "• 修仙装备栏 / 修仙装备 <名> / 修仙卸下 <部位|名>",
-            "• 修仙储物戒 [页码] / 修仙换戒 <名> / 修仙出售 <名> [数] / 修仙丢弃 <名> [数]",
-            "• 修仙搜物 <关键词> / 修仙物品信息 <名>",
+            "• 修仙背包 [页码] / 修仙换戒 <名> / 修仙出售 <名> [数] / 修仙丢弃 <名> [数]",
+            "• 修仙搜索 <关键词> / 修仙物品信息 <名> — 查任意物品、丹药、灵草、种子",
+            "• 修仙锁定 [名] / 修仙解锁 <名> — 锁住的物品不会被出售、丢弃或赠送",
             "• 修仙赠予 @道友 <名> [数] — 直接送达对方背包",
             "",
             "【社交与排行】",
@@ -89,8 +90,6 @@ class PlayerHandlers:
             else:
                 player = self.p.cultivation_mgr.create_new_player(uid, sender_name, ctype)
                 await self.p.db.create_player(player, initial_plots=self.p.farm_mgr.initial_plots)
-                # 注册即开始计算重开冷却，杜绝「注册→立刻重开」刷灵根
-                await self.p.db.set_system_config(f"rebirth_last_{uid}", str(int(time.time())))
                 speed = self.p.cultivation_mgr.get_root_speed(player.spiritual_root)
                 reply = (
                     f"✨ 恭喜【{player.user_name}】正式踏入仙途！\n"
@@ -299,50 +298,6 @@ class PlayerHandlers:
                         )
         yield event.plain_result(reply)
 
-    async def handle_rebirth(self, event):
-        uid = str(event.get_sender_id())
-        args = get_command_args(event)
-        confirm = bool(args and args[0] == "确认")
-        if not confirm:
-            yield event.plain_result(
-                "⚠️ 弃道重开将清空当前境界、修为、灵石、储物戒与药园数据，重新随机灵根！\n"
-                "若确定重开，请发送：「修仙重开 确认」"
-            )
-            return
-
-        ctype = "灵修"
-        now = int(time.time())
-        key = f"rebirth_last_{uid}"
-        cd_sec = self.p.settings.rebirth_cooldown_days * 86400
-
-        async with self.p.db.transaction():
-            last_str = await self.p.db.get_system_config(key)
-            if last_str and cd_sec > 0:
-                diff = now - int(last_str)
-                if diff < cd_sec:
-                    reply = f"重开冷却中，还需等待 {format_duration(cd_sec - diff)}。"
-                else:
-                    reply = await self._do_rebirth_in_tx(uid, ctype, key, now)
-            else:
-                reply = await self._do_rebirth_in_tx(uid, ctype, key, now)
-        yield event.plain_result(reply)
-
-    async def _do_rebirth_in_tx(self, uid: str, ctype: str, key: str, now: int) -> str:
-        old = await self.p.db.get_player(uid)
-        if not old:
-            return "你尚未入道，直接发送「修仙注册」即可。"
-        old_name = old.user_name
-        await self.p.db.delete_player_cascade(uid)
-        new_player = self.p.cultivation_mgr.create_new_player(uid, old_name, ctype)
-        await self.p.db.create_player(new_player, initial_plots=self.p.farm_mgr.initial_plots)
-        await self.p.db.set_system_config(key, str(now))
-        speed = self.p.cultivation_mgr.get_root_speed(new_player.spiritual_root)
-        return (
-            f"🔄 【弃道重开成功】\n"
-            f"【{new_player.user_name}】散尽旧功，重入仙途！\n"
-            f"新灵根：{new_player.spiritual_root}（{speed:.1f}x）｜初始灵石：{new_player.gold:,}"
-        )
-
     async def handle_breakthrough_info(self, event):
         uid = str(event.get_sender_id())
         player = await self.p.db.get_player(uid)
@@ -422,7 +377,7 @@ class PlayerHandlers:
                     reply = (
                         f"🌌 【飞升须知】第 {nxt_turn} 转\n"
                         f"• 境界、修为、基础属性归零，以凡胎重修（灵根、路线不变）\n"
-                        f"• 灵石、储物戒、丹药、药园全部保留；身上装备卸入储物戒\n"
+                        f"• 灵石、背包物品、丹药、药园全部保留；身上装备放回背包\n"
                         f"• 永久全属性 +{bonus:.0%}（每转 +{ASCENSION_ATTR_BONUS:.0%}，最多 {ASCENSION_BONUS_CAP} 转）\n"
                         f"• 洗髓/易筋潜能与破劫丹效果保留，永久属性丹可重新服用\n"
                         f"确认请发送「修仙飞升 确认」"
@@ -442,6 +397,6 @@ class PlayerHandlers:
                     reply = (
                         f"🌌 【白日飞升】{player.user_name} 破碎虚空，开启第 {player.ascension} 转仙途！\n"
                         f"境界归于{player.get_level(self.p.config_manager)}，永久全属性 +{bonus:.0%}。\n"
-                        f"装备已卸入储物戒，待境界恢复后可重新穿戴。"
+                        f"装备已放回背包，待境界恢复后可重新穿戴。"
                     )
         yield event.plain_result(reply)

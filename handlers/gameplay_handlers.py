@@ -200,24 +200,6 @@ class GameplayHandlers:
         async for r in self._reply_with_farm_image(event, msg, target_id if ok else None):
             yield r
 
-    async def handle_lock_herb(self, event):
-        uid = str(event.get_sender_id())
-        args = get_command_args(event)
-        if not args:
-            yield event.plain_result("用法：修仙锁草 <灵草名>（防止一键出售误卖珍稀灵草）")
-            return
-        _, msg = await self.p.farm_mgr.lock_herb(uid, args[0], lock=True)
-        yield event.plain_result(msg)
-
-    async def handle_unlock_herb(self, event):
-        uid = str(event.get_sender_id())
-        args = get_command_args(event)
-        if not args:
-            yield event.plain_result("用法：修仙解草 <灵草名>")
-            return
-        _, msg = await self.p.farm_mgr.lock_herb(uid, args[0], lock=False)
-        yield event.plain_result(msg)
-
     async def handle_herb_list(self, event):
         uid = str(event.get_sender_id())
         yield event.plain_result(await self.p.farm_mgr.format_herb_inventory(uid))

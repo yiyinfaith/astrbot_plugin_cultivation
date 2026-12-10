@@ -115,7 +115,7 @@ class CultivationAdminAPI:
             ("players/inventory", "GET", self.player_inventory, "修士背包与丹药"),
             ("players/inventory/add", "POST", self.player_inventory_add, "发放物品或丹药"),
             ("players/inventory/remove", "POST", self.player_inventory_remove, "移除物品或丹药"),
-            ("shop", "GET", self.shop_list, "三阁商店状态"),
+            ("shop", "GET", self.shop_list, "商店货架状态"),
             ("shop/refresh", "POST", self.shop_refresh, "强制刷新商店"),
             ("shop/item/update", "POST", self.shop_item_update, "编辑货架商品"),
             ("farm", "GET", self.farm_overview, "灵田总览与配置"),
@@ -423,7 +423,7 @@ class CultivationAdminAPI:
             dest = "丹药背包"
         else:
             self.p.ring_mgr.add_item(pl, item_name, count, force=True)
-            dest = "储物戒"
+            dest = "背包"
         await self.p.db.update_player(pl)
         return {"message": f"已向【{pl.user_name}】的{dest}发放 {item_name} x{count}"}
 
@@ -474,7 +474,7 @@ class CultivationAdminAPI:
             return {"message": f"已立即刷新【{PAVILIONS[shop_id]}】（上架 {len(items)} 件商品）"}
         counts = await self.p.shop_mgr.refresh_all()
         total = sum(counts.values())
-        return {"message": f"已立即刷新全部三阁，共上架 {total} 件商品", "counts": counts}
+        return {"message": f"已立即刷新全部货架，共上架 {total} 件商品", "counts": counts}
 
     async def shop_item_update(self, _query: dict, body: dict) -> dict:
         shop_id = _text(body.get("shop_id"), "商店 ID", required=True)

@@ -28,7 +28,7 @@ const NAV = [
   { group: '核心管理' },
   { id: 'overview', label: '总览', icon: 'dashboard' },
   { id: 'players', label: '修士管理', icon: 'users' },
-  { id: 'shop', label: '三阁商店', icon: 'shop' },
+  { id: 'shop', label: '修仙商店', icon: 'shop' },
   { group: '玩法与社交' },
   { id: 'farm', label: '随身灵田', icon: 'farm' },
   { id: 'adventure', label: '历练系统', icon: 'map' },
@@ -310,7 +310,7 @@ function renderSidebar() {
   return `
     <aside class="sidebar">
       <div class="brand">
-        <img src="./logo.png?v=1.0.0.20261210b" alt="修仙世界" />
+        <img src="./logo.png?v=1.0.0.20261210c" alt="修仙世界" />
         <div>
           <strong>修仙世界</strong>
           <span>管理控制台</span>
@@ -330,9 +330,9 @@ function renderOverview() {
 
   return `
     <div class="page-head">
-      <div><h2>总览</h2><p>实时掌握修士活跃、三阁货架、随身灵田与历练状态。</p></div>
+      <div><h2>总览</h2><p>实时掌握修士活跃、商店货架、随身灵田与历练状态。</p></div>
       <div class="page-actions">
-        <button class="btn tonal" data-action="refresh-all-shops">${icon('refresh')}刷新三阁</button>
+        <button class="btn tonal" data-action="refresh-all-shops">${icon('refresh')}刷新商店</button>
         <button class="btn primary" data-action="reload">${icon('refresh')}刷新数据</button>
       </div>
     </div>
@@ -346,7 +346,7 @@ function renderOverview() {
 
       <div class="grid two">
         <div class="panel list-card">
-          <div class="panel-head"><div><h3>三阁货架状态</h3><p>丹阁 / 器阁 / 百宝阁自动定时刷新</p></div><button class="btn text" data-nav="shop">前往管理</button></div>
+          <div class="panel-head"><div><h3>商店货架状态</h3><p>丹药区 / 兵器区 / 百宝区自动定时刷新</p></div><button class="btn text" data-nav="shop">前往管理</button></div>
           ${shops.map(s => `
             <div class="row">
               <div><h4>${esc(s.name)}</h4><p>上架 ${s.item_count} 种商品 ｜ 总库存 ${s.total_stock}</p></div>
@@ -356,7 +356,7 @@ function renderOverview() {
 
         <div class="panel list-card">
           <div class="panel-head"><div><h3>快捷入口</h3><p>常用运维与全服操作</p></div></div>
-          <div class="row"><div><h4>新增 / 编辑修士</h4><p>查看属性、修改境界或补发储物戒物品</p></div><button class="btn tonal" data-nav="players">修士管理</button></div>
+          <div class="row"><div><h4>新增 / 编辑修士</h4><p>查看属性、修改境界或补发背包物品</p></div><button class="btn tonal" data-nav="players">修士管理</button></div>
           <div class="row"><div><h4>药园地块与催熟</h4><p>查看群友灵田种植与被偷记录</p></div><button class="btn tonal" data-nav="farm">随身灵田</button></div>
           <div class="row"><div><h4>全服发福利 / 维护</h4><p>全服发灵石、丹药或清理过期请求</p></div><button class="btn tonal" data-nav="broadcast">全服操作</button></div>
         </div>
@@ -468,7 +468,7 @@ function renderPlayerInventory() {
       </div>
       <div class="grid two">
         <div class="panel">
-          <h3>储物戒物品（${inv.ring_items.length} 种）</h3>
+          <h3>背包物品（${inv.ring_items.length} 种）</h3>
           <div class="table-wrap">
             <table class="table">
               <thead><tr><th>名称</th><th>分类</th><th class="num">数量</th><th>操作</th></tr></thead>
@@ -479,7 +479,7 @@ function renderPlayerInventory() {
                     <td><span class="badge off">${esc(it.category)}</span></td>
                     <td class="num">${fmtNum(it.count)}</td>
                     <td class="row-actions"><button class="danger-text" data-action="inv-remove" data-bucket="ring" data-id="${esc(inv.user_id)}" data-name="${esc(it.name)}" data-count="${it.count}">移除</button></td>
-                  </tr>`).join('') || '<tr><td colspan="4" class="empty">储物戒空空如也</td></tr>'}
+                  </tr>`).join('') || '<tr><td colspan="4" class="empty">背包空空如也</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -507,15 +507,15 @@ function renderPlayerInventory() {
 
 function renderShop() {
   const pavs = state.data.shop?.pavilions || [];
-  const cur = pavs.find(p => p.shop_id === state.shopTab) || pavs[0] || { items: [], name: '丹阁', shop_id: 'pill_pavilion', next_refresh_in: 0 };
+  const cur = pavs.find(p => p.shop_id === state.shopTab) || pavs[0] || { items: [], name: '丹药区', shop_id: 'pill_pavilion', next_refresh_in: 0 };
 
   return `
     <div class="page-head">
-      <div><h2>三阁商店</h2><p>查看丹阁、器阁、百宝阁当前货架，可手动调价、改库存、上下架或立即刷新。</p></div>
+      <div><h2>修仙商店</h2><p>查看丹药区、兵器区、百宝区当前货架，可手动调价、改库存、上下架或立即刷新。</p></div>
       <div class="page-actions">
         <button class="btn tonal" data-action="shop-add-item" data-shop="${esc(cur.shop_id)}">${icon('plus')}临时上架</button>
         <button class="btn tonal" data-action="refresh-one-shop" data-shop="${esc(cur.shop_id)}">${icon('refresh')}刷新当前阁</button>
-        <button class="btn primary" data-action="refresh-all-shops">${icon('refresh')}刷新全部三阁</button>
+        <button class="btn primary" data-action="refresh-all-shops">${icon('refresh')}刷新全部货架</button>
       </div>
     </div>
     <div class="panel">
@@ -778,7 +778,7 @@ function renderBroadcast() {
         <h3>例行运维工具</h3>
         <div class="list-card">
           <div class="row">
-            <div><h4>强制刷新三阁商店</h4><p>立即重新生成丹阁、器阁、百宝阁随机货架与折扣</p></div>
+            <div><h4>强制刷新商店</h4><p>立即重新生成丹药区、兵器区、百宝区随机货架与折扣</p></div>
             <button class="btn tonal" data-action="refresh-all-shops">立即刷新</button>
           </div>
           <div class="row">
@@ -962,7 +962,7 @@ async function handleAction(action, ds) {
     } else if (action === 'delete-player') {
       confirmAction({
         title: '确认删除修士',
-        message: `将永久删除【${ds.name}】(${ds.id}) 的修士档案、储物戒与随身药园数据，无法恢复！`,
+        message: `将永久删除【${ds.name}】(${ds.id}) 的修士档案、背包与随身药园数据，无法恢复！`,
         confirmLabel: '确认删除',
         onConfirm: async () => {
           const r = await post('players/delete', { user_id: ds.id });
@@ -973,7 +973,7 @@ async function handleAction(action, ds) {
     } else if (action === 'inv-add') {
       openDialog({
         title: '发放物品或丹药',
-        subtitle: '丹药会自动入丹药背包，其他道具自动入储物戒',
+        subtitle: '丹药会自动入丹药背包，其他道具自动入背包',
         bodyHtml: `
           <div class="form-grid">
             <div class="field full"><label>名称（需与图鉴一致）</label><input name="item_name" required placeholder="例如：筑基丹 / 青灵草种 / 青钢剑" /></div>

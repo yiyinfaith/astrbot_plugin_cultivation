@@ -611,7 +611,7 @@ class DataBase:
         )
         await self._maybe_commit()
 
-    # ==================== 三阁商店 ====================
+    # ==================== 商店货架 ====================
 
     async def get_shop_data(self, shop_id: str) -> Tuple[int, List[Dict[str, Any]]]:
         conn = self._require_conn()
@@ -677,7 +677,7 @@ class DataBase:
             steal_success_count=int(row["steal_success_count"]),
             steal_fail_count=int(row["steal_fail_count"]),
             water_help_count=int(row["water_help_count"]),
-            locked_herbs=locked if isinstance(locked, list) else [],
+            locked_items=[str(n) for n in locked] if isinstance(locked, list) else [],
         )
 
     async def update_farm_profile(self, profile: SpiritFarmProfile) -> None:
@@ -703,7 +703,7 @@ class DataBase:
                 profile.steal_success_count,
                 profile.steal_fail_count,
                 profile.water_help_count,
-                json.dumps(profile.locked_herbs, ensure_ascii=False),
+                json.dumps(profile.locked_items, ensure_ascii=False),
             ),
         )
         await self._maybe_commit()

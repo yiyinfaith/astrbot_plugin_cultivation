@@ -48,7 +48,6 @@ class GameSettings:
     check_in_gold_max: int = 500
     breakthrough_death_min: float = 0.01
     breakthrough_death_max: float = 0.1
-    rebirth_cooldown_days: int = 7
 
     # shop
     shop_refresh_hours: int = 6
@@ -128,7 +127,6 @@ class GameSettings:
             check_in_gold_max=gold_max,
             breakthrough_death_min=death_min,
             breakthrough_death_max=death_max,
-            rebirth_cooldown_days=_parse_int(cult.get("rebirth_cooldown_days", 7), 7, 0, 365),
             shop_refresh_hours=_parse_int(shop.get("refresh_hours", 6), 6, 1, 168),
             shop_pill_count=_parse_int(shop.get("pill_count", 10), 10, 1, 50),
             shop_weapon_count=_parse_int(shop.get("weapon_count", 10), 10, 1, 50),

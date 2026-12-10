@@ -34,7 +34,7 @@ class StorageRingManager:
         items = player.get_storage_ring_items()
         capacity = self.get_capacity(player)
         if not force and item_name not in items and len(items) >= capacity:
-            return False, f"储物戒空间不足（{len(items)}/{capacity} 格），请先清理物品或更换更高阶储物戒。"
+            return False, f"背包空间不足（{len(items)}/{capacity} 格），请先清理物品或更换更高阶储物戒。"
         items[item_name] = items.get(item_name, 0) + int(count)
         player.set_storage_ring_items(items)
         return True, f"已存入 {item_name} x{count}。"
@@ -45,7 +45,7 @@ class StorageRingManager:
         items = player.get_storage_ring_items()
         cur = items.get(item_name, 0)
         if cur < count:
-            return False, f"储物戒中「{item_name}」数量不足（当前 {cur}，需要 {count}）。"
+            return False, f"背包中「{item_name}」数量不足（当前 {cur}，需要 {count}）。"
         remaining = cur - int(count)
         if remaining <= 0:
             items.pop(item_name, None)
@@ -71,7 +71,7 @@ class StorageRingManager:
             need_name = self.config_manager.get_level_name(req_lv, player.cultivation_type)
             return False, f"佩戴「{ring_name}」需要达到【{need_name}】境界。"
         if not self.has_item(player, ring_name, 1):
-            return False, f"储物戒中未找到「{ring_name}」，可前往百宝阁购置。"
+            return False, f"背包中未找到「{ring_name}」，可在「修仙商店」购置。"
         new_cap = int(target_ring.get("capacity", 20))
         items = player.get_storage_ring_items()
         used = len(items)
@@ -95,7 +95,7 @@ class StorageRingManager:
         results: List[Tuple[str, int, str]] = []
         for name, cnt in player.get_storage_ring_items().items():
             if kw in name.lower():
-                results.append((name, cnt, "储物戒"))
+                results.append((name, cnt, "背包"))
         for name, cnt in player.get_pills_inventory().items():
             if kw in name.lower():
                 results.append((name, cnt, "丹药背包"))

@@ -225,10 +225,76 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(self.plugin.pill_mgr.get_active_multipliers(target)["magic_damage"], 1.0)
         self.assertFalse(self.plugin.pill_mgr.has_pill(await self.plugin.db.get_player("x1"), "虚弱丹"))
 
-    async def test_register_starts_rebirth_cd(self):
-        await self._new("ad1")
-        r = await run_cmd(self.plugin.cmd_rebirth(FakeEvent("ad1", "修仙重开 确认")))
-        self.assertIn("冷却", r[0])
+    async def test_universal_lock_sell_discard_gift(self):
+        await self._new("lk1")
+        await self._new("lk2")
+        p = await self.plugin.db.get_player("lk1")
+        p.level_index = 5
+        self.plugin.pill_mgr.add_pill(p, "炼气丹", 3)
+        await self.plugin.db.update_player(p)
+        price = int(self.plugin.config_manager.get_pill_by_name("炼气丹")["price"])
+
+        r = await run_cmd(self.plugin.cmd_lock_item(FakeEvent("lk1", "修仙锁定 炼气丹")))
+        self.assertIn("已锁定", r[0])
+        r = await run_cmd(self.plugin.cmd_lock_item(FakeEvent("lk1", "修仙锁定")))
+        self.assertIn("炼气丹", r[0])
+        for cmd, text in (
+            (self.plugin.cmd_sell_item, "修仙出售 炼气丹"),
+            (self.plugin.cmd_discard, "修仙丢弃 炼气丹"),
+        ):
+            r = await run_cmd(cmd(FakeEvent("lk1", text)))
+            self.assertIn("已锁定", r[0])
+        r = await run_cmd(self.plugin.cmd_gift(FakeEvent("lk1", "修仙赠予 炼气丹", at_ids=["lk2"])))
+        self.assertIn("已锁定", r[0])
+        self.assertEqual((await self.plugin.db.get_player("lk1")).get_pills_inventory()["炼气丹"], 3)
+
+        r = await run_cmd(self.plugin.cmd_unlock_item(FakeEvent("lk1", "修仙解锁 炼气丹")))
+        self.assertIn("已解锁", r[0])
+        gold0 = (await self.plugin.db.get_player("lk1")).gold
+        r = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("lk1", "修仙出售 炼气丹 1")))
+        self.assertIn("已售出", r[0])
+        after = await self.plugin.db.get_player("lk1")
+        self.assertEqual(after.gold - gold0, max(20, price // 2))
+        r = await run_cmd(self.plugin.cmd_gift(FakeEvent("lk1", "修仙赠予 炼气丹 1", at_ids=["lk2"])))
+        self.assertIn("赠礼已直接送达", r[0])
+        self.assertEqual((await self.plugin.db.get_player("lk2")).get_pills_inventory().get("炼气丹"), 1)
+        r = await run_cmd(self.plugin.cmd_discard(FakeEvent("lk1", "修仙丢弃 炼气丹 1")))
+        self.assertIn("已丢弃", r[0])
+        self.assertNotIn("炼气丹", (await self.plugin.db.get_player("lk1")).get_pills_inventory())
+
+    async def test_pill_sell_never_beats_alchemy_cost(self):
+        cm = self.plugin.config_manager
+        ih = self.plugin.inventory_h
+        for r in cm.alchemy_recipes:
+            cost = 0
+            for k, v in r["materials"].items():
+                cost += v if k == "灵石" else ih._sell_unit_price(k) * v
+            out_value = ih._sell_unit_price(r["name"]) * int(r.get("output_count", 1))
+            self.assertLess(out_value, cost, f"{r['name']} 炼丹后出售不应稳赚")
+
+    async def test_item_info_shop_and_renamed_commands(self):
+        await self._new("ii1")
+        r = await run_cmd(self.plugin.cmd_item_info(FakeEvent("ii1", "修仙物品信息 炼气丹")))
+        self.assertIn("效果", r[0])
+        self.assertIn("你持有", r[0])
+        r = await run_cmd(self.plugin.cmd_item_info(FakeEvent("ii1", "修仙物品信息 青灵草种")))
+        self.assertIn("种子", r[0])
+        r = await run_cmd(self.plugin.cmd_item_info(FakeEvent("ii1", "修仙物品信息 青灵草")))
+        self.assertIn("灵草", r[0])
+        r = await run_cmd(self.plugin.cmd_item_info(FakeEvent("ii1", "修仙物品信息 灵草")))
+        self.assertIn("是不是", r[0])
+        r = await run_cmd(self.plugin.cmd_shop(FakeEvent("ii1", "修仙商店")))
+        for sec in ("丹药区", "兵器区", "百宝区"):
+            self.assertIn(sec, r[0])
+        r = await run_cmd(self.plugin.cmd_shop(FakeEvent("ii1", "修仙商店 兵器")))
+        self.assertIn("兵器区", r[0])
+        self.assertNotIn("丹药区", r[0])
+        r = await run_cmd(self.plugin.cmd_storage_ring(FakeEvent("ii1", "修仙背包")))
+        self.assertIn("的背包", r[0])
+        r = await run_cmd(self.plugin.cmd_search(FakeEvent("ii1", "修仙搜索 青灵")))
+        self.assertIn("青灵草种", r[0])
+        for gone in ("cmd_rebirth", "cmd_pill_info", "cmd_pill_pavilion", "cmd_lock_herb"):
+            self.assertFalse(hasattr(self.plugin, gone))
 
     async def test_rewards_scale_with_realm(self):
         cm = self.plugin.cultivation_mgr

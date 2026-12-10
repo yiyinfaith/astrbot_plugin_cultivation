@@ -115,7 +115,7 @@ class EquipmentManager:
 
     def equip(self, player: Player, item_name: str) -> Tuple[bool, str]:
         if not self.ring_manager.has_item(player, item_name, 1):
-            return False, f"储物戒中没有「{item_name}」。"
+            return False, f"背包中没有「{item_name}」。"
         item = self.resolve_item(item_name)
         if not item:
             return False, f"「{item_name}」不是可装备的兵器、防具或功法。"
@@ -151,7 +151,7 @@ class EquipmentManager:
 
         if old_item:
             self.ring_manager.add_item(player, old_item, 1, force=True)
-            return True, f"已装备【{item_name}】（{item.get_attribute_display()}），旧装备「{old_item}」已放回储物戒。"
+            return True, f"已装备【{item_name}】（{item.get_attribute_display()}），旧装备「{old_item}」已放回背包。"
         return True, f"已装备【{item_name}】（{item.get_attribute_display()}）。"
 
     def unequip(self, player: Player, target: str) -> Tuple[bool, str]:
@@ -191,4 +191,4 @@ class EquipmentManager:
                 return False, f"未在装备栏中找到「{target}」（可填部位名：武器/防具/心法，或具体装备/功法名）。"
 
         self.ring_manager.add_item(player, removed_name, 1, force=True)
-        return True, f"已卸下「{removed_name}」并存入储物戒。"
+        return True, f"已卸下「{removed_name}」并放回背包。"

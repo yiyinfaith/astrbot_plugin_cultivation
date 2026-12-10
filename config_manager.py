@@ -169,6 +169,24 @@ class ConfigManager:
     def get_all_herb_names(self) -> List[str]:
         return list(self._herbs_by_name.keys())
 
+    def all_item_names(self) -> List[str]:
+        """全部可查询物品名（兵器/防具/功法/储物戒/丹药/材料/灵草/种子），去重保序。"""
+        names: Dict[str, None] = {}
+        for src in (self._weapons_by_name, self._rings_by_name, self._pills_by_name,
+                    self._items_by_name, self._herbs_by_name, self._seeds_by_name):
+            for n in src:
+                names.setdefault(str(n), None)
+        return list(names)
+
+    def resolve_item_name(self, name: str) -> Optional[str]:
+        """精确匹配任意物品名，返回规范名；未知物品返回 None。"""
+        n = (name or "").strip()
+        if not n:
+            return None
+        if self.get_item_by_name(n) or n in self._herbs_by_name or n in self._seeds_by_name:
+            return n
+        return None
+
     def get_soil_level(self, level: int) -> Dict[str, Any]:
         soils = self.farm_config.get("soil_levels", [])
         for s in soils:

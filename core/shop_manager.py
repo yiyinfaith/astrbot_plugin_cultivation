@@ -1,4 +1,4 @@
-"""三阁商店管理器（丹阁、器阁、百宝阁）：完整读取 GameSettings 配置并原子扣库存。"""
+"""修仙商店管理器（丹药区、兵器区、百宝区三个货架）：完整读取 GameSettings 配置并原子扣库存。"""
 
 from __future__ import annotations
 
@@ -15,9 +15,9 @@ from .storage_ring_manager import StorageRingManager
 
 
 PAVILIONS = {
-    "pill_pavilion": "丹阁",
-    "weapon_pavilion": "器阁",
-    "treasure_pavilion": "百宝阁",
+    "pill_pavilion": "丹药区",
+    "weapon_pavilion": "兵器区",
+    "treasure_pavilion": "百宝区",
 }
 
 # 每次货架刷新内单人限购数量：防止少数人清空全服库存
@@ -86,7 +86,7 @@ class ShopManager:
                 if w.get("name")
             ]
 
-        # 百宝阁：防具/法器/功法/储物戒/部分高级材料
+        # 百宝区：防具/法器/功法/储物戒/部分高级材料
         pool = []
         for r in self.config_manager.storage_rings_config:
             if int(r.get("price", 0)) > 0:
@@ -198,7 +198,7 @@ class ShopManager:
                     break
 
             if not target_entry or not found_shop_id:
-                return False, f"三阁当前货架中没有「{item_name}」，可查看「修仙丹阁 / 修仙器阁 / 修仙百宝阁」。"
+                return False, f"商店当前货架中没有「{item_name}」，可发送「修仙商店」查看。"
 
             stock = int(target_entry.get("stock", 0))
             if stock < count:
@@ -215,7 +215,7 @@ class ShopManager:
             if player.gold < total_cost:
                 return False, f"灵石不足！购买 {item_name} x{count} 需要 {total_cost:,} 灵石（当前 {player.gold:,}）。"
 
-            # 发放物品（丹药入丹药背包，其他入储物戒）
+            # 发放物品（丹药入丹药背包，其他入背包）
             if self.config_manager.is_pill(item_name):
                 self.pill_manager.add_pill(player, item_name, count)
                 dest = "丹药背包"
@@ -223,7 +223,7 @@ class ShopManager:
                 ok, err = self.ring_manager.add_item(player, item_name, count)
                 if not ok:
                     return False, err
-                dest = "储物戒"
+                dest = "背包"
 
             player.gold -= total_cost
             target_entry["stock"] = stock - count

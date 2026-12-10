@@ -111,14 +111,14 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         p = await self.plugin.db.get_player("u2")
         self.assertEqual(p.get_storage_ring_items().get(wname), 1)
 
-        # 装备兵器：验证储物戒数量归零（无复制漏洞）
+        # 装备兵器：验证背包数量归零（无复制漏洞）
         res_eq = await run_cmd(self.plugin.cmd_equip(FakeEvent("u2", f"修仙装备 {wname}")))
         self.assertIn("已装备", res_eq[0])
         p = await self.plugin.db.get_player("u2")
         self.assertEqual(p.weapon, wname)
         self.assertEqual(p.get_storage_ring_items().get(wname, 0), 0)
 
-        # 卸下回到储物戒
+        # 卸下回到背包
         res_un = await run_cmd(self.plugin.cmd_unequip(FakeEvent("u2", "修仙卸下 武器")))
         self.assertIn("已卸下", res_un[0])
         p = await self.plugin.db.get_player("u2")
@@ -242,9 +242,9 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         f1_post_shov = await self.plugin.db.get_player("f1")
         self.assertGreater(f1_post_shov.experience, f1_pre_shov.experience)
 
-        # 锁草防误卖测试：锁定青灵草后，一键出售会跳过青灵草
-        ok_lk, _ = await fm.lock_herb("f1", "青灵草", lock=True)
-        self.assertTrue(ok_lk)
+        # 通用锁防误卖测试：锁定青灵草后，一键出售会跳过青灵草
+        r_lk = await run_cmd(self.plugin.cmd_lock_item(FakeEvent("f1", "修仙锁定 青灵草")))
+        self.assertIn("已锁定", r_lk[0])
 
         ok_eat, emsg = await fm.eat_herb("f1", "千年青灵草", 1)
         self.assertTrue(ok_eat, emsg)
@@ -252,13 +252,13 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(f1_after_eat.level_up_rate, 0)
 
         ok_sell_locked, sell_locked_msg = await fm.sell_herb("f1", "全部")
-        # 千年青灵草可能还有剩余或全部被锁；无论如何青灵草必须仍保留在储物戒中
+        # 千年青灵草可能还有剩余或全部被锁；无论如何青灵草必须仍保留在背包中
         f1_check = await self.plugin.db.get_player("f1")
         self.assertGreater(f1_check.get_storage_ring_items().get("青灵草", 0), 0)
 
         # 解锁后可全部卖出
-        ok_ulk, _ = await fm.lock_herb("f1", "青灵草", lock=False)
-        self.assertTrue(ok_ulk)
+        r_ulk = await run_cmd(self.plugin.cmd_unlock_item(FakeEvent("f1", "修仙解锁 青灵草")))
+        self.assertIn("已解锁", r_ulk[0])
         gold_before_sell = f1_check.gold
         ok_sell, sell_msg = await fm.sell_herb("f1", "全部")
         self.assertTrue(ok_sell, sell_msg)
