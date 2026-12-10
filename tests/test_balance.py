@@ -1,4 +1,4 @@
-"""v1.3.0 数值与机制重做的回归测试：跌境扣属性、破境丹封顶、增益不叠加、服用上限、飞升、寿元、限购与社交保护。"""
+"""数值与机制回归测试：跌境扣属性、破境丹封顶、增益不叠加、服用上限、飞升、限购与社交保护。"""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from astrbot_stub import FakeEvent, load_plugin, run_cmd
 
 
-class V130BalanceTests(unittest.IsolatedAsyncioTestCase):
+class BalanceTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         import tempfile
 
@@ -44,7 +44,7 @@ class V130BalanceTests(unittest.IsolatedAsyncioTestCase):
         p.experience = 10**9
         p.max_spiritual_qi = p.spiritual_qi = 5000
         p.max_blood_qi = p.blood_qi = 3000
-        before = {k: getattr(p, k) for k in ("magic_damage", "physical_damage", "mental_power", "max_spiritual_qi", "lifespan")}
+        before = {k: getattr(p, k) for k in ("magic_damage", "physical_damage", "mental_power", "max_spiritual_qi")}
         lost = level_gains(self.cm.get_level_data("灵修")[10], "灵修")
         # 第一次 random() 判定突破失败，第二次判定触发跌境
         with patch("random.random", side_effect=[0.999, 0.0]), patch("random.uniform", return_value=0.5):
@@ -55,10 +55,9 @@ class V130BalanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(p.magic_damage, max(1, before["magic_damage"] - lost["magic_damage"]))
         self.assertEqual(p.mental_power, max(1, before["mental_power"] - lost["mental_power"]))
         self.assertEqual(p.max_spiritual_qi, before["max_spiritual_qi"] - lost["max_spiritual_qi"])
-        self.assertEqual(p.lifespan, before["lifespan"] - lost["lifespan"])
         self.assertIn("道基受损", msg)
 
-    async def test_breakthrough_requires_resource_and_pill_never_lowers_rate(self):
+    async def test_breakthrough_pill_never_lowers_rate(self):
         p = await self._new("b1")
         levels = self.cm.get_level_data("灵修")
         # 取一颗封顶较低的破境丹，并用临时增益把不服丹成功率推到封顶之上
@@ -70,12 +69,6 @@ class V130BalanceTests(unittest.IsolatedAsyncioTestCase):
         self.plugin.pill_mgr._add_temp_effect(p, "测试气运", "breakthrough_bonus", 0.6, 60)
         info = self.plugin.breakthrough_mgr.get_breakthrough_info(p)
         self.assertGreater(info["total_rate"], float(target["max_success_rate"]))
-        # 主修资源不足 50% 时拒绝突破
-        p.spiritual_qi = 0
-        ok_low, msg_low, _ = self.plugin.breakthrough_mgr.attempt_breakthrough(p)
-        self.assertFalse(ok_low)
-        self.assertIn("不足", msg_low)
-        p.spiritual_qi = p.max_spiritual_qi
         self.plugin.pill_mgr.add_pill(p, target["name"], 1)
         with patch("random.random", return_value=0.0):
             ok, msg, _ = self.plugin.breakthrough_mgr.attempt_breakthrough(p, target["name"])
@@ -160,26 +153,6 @@ class V130BalanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(pm.use_pill(p, "三品回元丹", 1)[0])
         self.assertGreater(p.max_spiritual_qi, max0)
 
-    async def test_lifespan_consumed_and_exhaustion_halves_exp(self):
-        p = await self._new("ls1")
-        cm = self.plugin.cultivation_mgr
-        p.cultivation_start_time = int(time.time()) - 3 * 3600
-        _, full, _ = cm.calculate_cultivation_exp(p)
-        p.lifespan = 0
-        _, half, _ = cm.calculate_cultivation_exp(p)
-        self.assertAlmostEqual(half / full, 0.5, delta=0.02)
-        p.lifespan = 100
-        used = cm.consume_lifespan(p, 180)
-        self.assertEqual(used, 3)
-        self.assertEqual(p.lifespan, 97)
-        # 透支丹寿元不足时拒绝服用
-        p.level_index = 16
-        p.lifespan = 10
-        self.plugin.pill_mgr.add_pill(p, "透支丹", 1)
-        ok, msg = self.plugin.pill_mgr.use_pill(p, "透支丹", 1)
-        self.assertFalse(ok)
-        self.assertIn("寿元", msg)
-
     async def test_ascension_resets_and_keeps_items(self):
         p = await self._new("a1")
         levels = self.cm.get_level_data("灵修")
@@ -252,13 +225,8 @@ class V130BalanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(self.plugin.pill_mgr.get_active_multipliers(target)["magic_damage"], 1.0)
         self.assertFalse(self.plugin.pill_mgr.has_pill(await self.plugin.db.get_player("x1"), "虚弱丹"))
 
-    async def test_adventure_costs_resource_and_register_starts_rebirth_cd(self):
-        p = await self._new("ad1")
-        p.spiritual_qi = 0
-        await self.plugin.db.update_player(p)
-        ok, msg = await self.plugin.adventure_mgr.start_adventure("ad1", None, "长途")
-        self.assertFalse(ok)
-        self.assertIn("不足", msg)
+    async def test_register_starts_rebirth_cd(self):
+        await self._new("ad1")
         r = await run_cmd(self.plugin.cmd_rebirth(FakeEvent("ad1", "修仙重开 确认")))
         self.assertIn("冷却", r[0])
 

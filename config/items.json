@@ -1,16 +1,4 @@
 {
-    "1001": {
-        "name": "一品气血丹",
-        "type": "丹药",
-        "rank": "凡品",
-        "description": "主修灵气/气血 +130。",
-        "price": 180,
-        "effect": {
-            "add_hp": 130
-        },
-        "shop_weight": 1000,
-        "required_level_index": 0
-    },
     "1002": {
         "name": "一品培元丹",
         "type": "丹药",
@@ -31,18 +19,6 @@
         "price": 540,
         "effect": {
             "add_experience": 440
-        },
-        "shop_weight": 1000,
-        "required_level_index": 0
-    },
-    "1004": {
-        "name": "二品回春丹",
-        "type": "丹药",
-        "rank": "凡品",
-        "description": "主修灵气/气血 +330。",
-        "price": 720,
-        "effect": {
-            "add_hp": 330
         },
         "shop_weight": 1000,
         "required_level_index": 0
@@ -75,10 +51,9 @@
         "name": "三品回元丹",
         "type": "丹药",
         "rank": "珍品",
-        "description": "主修灵气/气血 +240；永久 主修上限 +18（限 5 颗，逐颗递减）。",
+        "description": "永久 主修上限 +18（限 5 颗，逐颗递减）。",
         "price": 710,
         "effect": {
-            "add_hp": 240,
             "add_max_hp": 18
         },
         "shop_weight": 100,
@@ -119,10 +94,9 @@
         "name": "四品玉髓丹",
         "type": "丹药",
         "rank": "珍品",
-        "description": "主修灵气/气血 +490；永久 双防 +3、主修上限 +46（限 5 颗，逐颗递减）。",
+        "description": "永久 双防 +3、主修上限 +46（限 5 颗，逐颗递减）。",
         "price": 1800,
         "effect": {
-            "add_hp": 490,
             "add_max_hp": 46,
             "add_defense": 3
         },
@@ -167,10 +141,9 @@
         "name": "五品紫金丹",
         "type": "丹药",
         "rank": "圣品",
-        "description": "主修灵气/气血 +810；永久 双防 +24、主修上限 +120、灵气上限 +49（限 5 颗，逐颗递减）。",
+        "description": "永久 双防 +24、主修上限 +120、灵气上限 +49（限 5 颗，逐颗递减）。",
         "price": 1600,
         "effect": {
-            "add_hp": 810,
             "add_max_hp": 120,
             "add_defense": 24,
             "add_spiritual_power": 49
@@ -217,10 +190,9 @@
         "name": "六品造化丹",
         "type": "丹药",
         "rank": "圣品",
-        "description": "主修灵气/气血 +1,900；永久 双防 +58、主修上限 +350、灵气上限 +110、神识 +78（限 5 颗，逐颗递减）。",
+        "description": "永久 双防 +58、主修上限 +350、灵气上限 +110、神识 +78（限 5 颗，逐颗递减）。",
         "price": 5800,
         "effect": {
-            "add_hp": 1900,
             "add_max_hp": 350,
             "add_defense": 58,
             "add_spiritual_power": 110,
@@ -269,10 +241,9 @@
         "name": "七品太乙丹",
         "type": "丹药",
         "rank": "帝品",
-        "description": "主修灵气/气血 +8,500；永久 主修上限 +4,000（限 5 颗，逐颗递减）。",
+        "description": "永久 主修上限 +4,000（限 5 颗，逐颗递减）。",
         "price": 12000,
         "effect": {
-            "add_hp": 8500,
             "add_max_hp": 4000
         },
         "shop_weight": 20,
@@ -311,10 +282,9 @@
         "name": "八品九转丹",
         "type": "丹药",
         "rank": "帝品",
-        "description": "主修灵气/气血 +20,000；永久 双防 +1,200（限 5 颗，逐颗递减）。",
+        "description": "永久 双防 +1,200（限 5 颗，逐颗递减）。",
         "price": 35000,
         "effect": {
-            "add_hp": 20000,
             "add_defense": 1200
         },
         "shop_weight": 20,
@@ -357,10 +327,9 @@
         "name": "九品还魂丹",
         "type": "丹药",
         "rank": "神品",
-        "description": "主修灵气/气血 +220,000；永久 主修上限 +41,000（限 5 颗，逐颗递减）。",
+        "description": "永久 主修上限 +41,000（限 5 颗，逐颗递减）。",
         "price": 92000,
         "effect": {
-            "add_hp": 220000,
             "add_max_hp": 41000
         },
         "shop_weight": 100,
@@ -404,12 +373,11 @@
         "name": "大力丸",
         "type": "丹药",
         "rank": "凡品",
-        "description": "主修灵气/气血 -66；永久 双攻 +7、双防 -4（限 5 颗，逐颗递减）。",
+        "description": "永久 双攻 +7、双防 -4（限 5 颗，逐颗递减）。",
         "price": 110,
         "effect": {
             "add_attack": 7,
-            "add_defense": -4,
-            "add_hp": -66
+            "add_defense": -4
         },
         "shop_weight": 1000,
         "required_level_index": 0,
@@ -434,10 +402,9 @@
         "name": "解毒丹",
         "type": "丹药",
         "rank": "珍品",
-        "description": "主修灵气/气血 +150；永久 双攻 -2、双防 +9、灵气上限 -57（限 5 颗，逐颗递减）。",
+        "description": "永久 双攻 -2、双防 +9、灵气上限 -57（限 5 颗，逐颗递减）。",
         "price": 590,
         "effect": {
-            "add_hp": 150,
             "add_defense": 9,
             "add_attack": -2,
             "add_spiritual_power": -57
@@ -482,14 +449,13 @@
         "name": "焚天逆命增益丹",
         "type": "丹药",
         "rank": "圣品",
-        "description": "修为 +17,000；主修灵气/气血 -260；永久 主修上限 +460、灵气上限 +490（限 5 颗，逐颗递减）；破境成功率 +9%（120 分钟）；需灵石药引 8,600。",
+        "description": "修为 +17,000；永久 主修上限 +460、灵气上限 +490（限 5 颗，逐颗递减）；破境成功率 +9%（120 分钟）；需灵石药引 8,600。",
         "price": 39000,
         "effect": {
             "add_experience": 17000,
             "add_max_hp": 460,
             "add_spiritual_power": 490,
             "add_breakthrough_bonus": 0.09,
-            "add_hp": -260,
             "add_gold": -8600
         },
         "shop_weight": 100,

@@ -25,8 +25,6 @@ class CombatManager:
     MAX_LEVEL_GAP = 5               # 挑战方境界高出对方超过 5 个小境界时禁止决斗
     DUEL_EXP_MINUTES = 15
     DUEL_LOOT_MINUTES = 20
-    WINNER_RESOURCE_COST = 0.10
-    LOSER_RESOURCE_COST = 0.30
 
     def __init__(
         self,
@@ -52,7 +50,7 @@ class CombatManager:
             return 500
         return self.cultivation_mgr.gold_for_minutes(player.level_index, minutes)
 
-    def _build_fighter(self, player: Player, use_current: bool = False) -> Dict:
+    def _build_fighter(self, player: Player) -> Dict:
         eq = self.equipment_manager.get_equipped_items(player)
         mults = self.pill_manager.get_active_multipliers(player)
         attrs = player.get_total_attributes(eq, mults)
@@ -65,8 +63,7 @@ class CombatManager:
             atk = max(20, attrs["physical_damage"] * 2 + attrs["magic_damage"] // 2)
             defense = max(10, attrs["physical_defense"] + attrs["magic_defense"] // 2)
         crit = min(0.45, 0.10 + attrs["mental_power"] / 2500.0)
-        # 决斗按当前主修资源比例入场（最低 20%），切磋满状态
-        hp = max(1, int(max_hp * max(0.2, player.main_resource_ratio()))) if use_current else max_hp
+        hp = max_hp
         return {
             "name": player.user_name,
             "hp": hp,
@@ -162,8 +159,8 @@ class CombatManager:
             if defend_loss >= self.DAILY_DEFEND_LOSS_LIMIT:
                 return False, f"【{p2.user_name}】今日已败阵 {defend_loss} 场，正闭门疗伤（免战），明日再来。"
 
-            f1 = self._build_fighter(p1, use_current=True)
-            f2 = self._build_fighter(p2, use_current=True)
+            f1 = self._build_fighter(p1)
+            f2 = self._build_fighter(p2)
             winner, logs = self._simulate(f1, f2)
             win_p, lose_p = (p1, p2) if winner == 1 else (p2, p1)
             if winner == 1:
@@ -182,9 +179,6 @@ class CombatManager:
             else:
                 reward_line = f"🏆 【{win_p.user_name}】大获全胜！（胜者今日决斗领奖次数已满 {self.DAILY_DUEL_REWARD_LIMIT} 次，本场不计战利品）"
 
-            # 决斗损耗主修资源：胜者 -10%、败者 -30%（按上限计，不低于 0）
-            win_p.change_main_resource(-int(win_p.get_main_resource()[1] * self.WINNER_RESOURCE_COST))
-            lose_p.change_main_resource(-int(lose_p.get_main_resource()[1] * self.LOSER_RESOURCE_COST))
 
             await self.db.update_player(win_p)
             await self.db.update_player(lose_p)
@@ -197,7 +191,6 @@ class CombatManager:
                     f"🔥 【生死擂台 · 决斗】\n"
                     f"{p1.user_name}(战力 {f1['power']:,}) VS {p2.user_name}(战力 {f2['power']:,})\n"
                     f"{summary}\n"
-                    f"{reward_line}\n"
-                    f"（决斗损耗：胜者{win_p.main_resource_name()} -10%、败者{lose_p.main_resource_name()} -30%）"
+                    f"{reward_line}"
                 ),
             )

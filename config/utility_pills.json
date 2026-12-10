@@ -14,15 +14,14 @@
     {
         "id": "util_002",
         "name": "涅槃重生丹",
-        "description": "护魂：抵挡一次破境失败的跌境，并增加寿元 1,000 年；不可叠加。",
+        "description": "护魂：抵挡一次破境失败的跌境；不可叠加。",
         "rank": "混元先天",
         "subtype": "resurrection",
         "required_level_index": 19,
-        "price": 500000,
+        "price": 80000,
         "effect_type": "instant",
         "resurrects": true,
-        "shop_weight": 1,
-        "lifespan_gain": 1000
+        "shop_weight": 1
     },
     {
         "id": "util_003",
@@ -386,42 +385,6 @@
         "max_doses": 5
     },
     {
-        "id": "util_030",
-        "name": "增寿丹",
-        "description": "寿元 +100 年。",
-        "rank": "灵品",
-        "subtype": "permanent_attribute",
-        "required_level_index": 3,
-        "price": 1000,
-        "effect_type": "permanent",
-        "lifespan_gain": 100,
-        "shop_weight": 500
-    },
-    {
-        "id": "util_031",
-        "name": "延年丹",
-        "description": "寿元 +300 年。",
-        "rank": "地品",
-        "subtype": "permanent_attribute",
-        "required_level_index": 10,
-        "price": 3000,
-        "effect_type": "permanent",
-        "lifespan_gain": 300,
-        "shop_weight": 200
-    },
-    {
-        "id": "util_032",
-        "name": "长生丹",
-        "description": "寿元 +1,000 年。",
-        "rank": "天品",
-        "subtype": "permanent_attribute",
-        "required_level_index": 13,
-        "price": 10000,
-        "effect_type": "permanent",
-        "lifespan_gain": 1000,
-        "shop_weight": 100
-    },
-    {
         "id": "util_033",
         "name": "狂暴丹",
         "description": "物伤+50%、物防-30%，持续 30 分钟；同名刷新时长，同类取最强。",
@@ -615,58 +578,58 @@
     {
         "id": "util_046",
         "name": "毒煞丹",
-        "description": "永久 物伤 +22；寿元 -200 年（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
+        "description": "永久 物伤 +22、物防 -11（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
         "rank": "地品",
         "subtype": "permanent_attribute",
         "required_level_index": 10,
         "price": 1500,
         "effect_type": "permanent",
         "physical_damage_gain": 22,
-        "lifespan_gain": -200,
         "shop_weight": 200,
-        "max_doses": 5
+        "max_doses": 5,
+        "physical_defense_gain": -11
     },
     {
         "id": "util_047",
         "name": "血煞丹",
-        "description": "永久 物伤 +69；寿元 -500 年（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
+        "description": "永久 物伤 +69、物防 -34（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
         "rank": "天品",
         "subtype": "permanent_attribute",
         "required_level_index": 13,
         "price": 4000,
         "effect_type": "permanent",
         "physical_damage_gain": 69,
-        "lifespan_gain": -500,
         "shop_weight": 100,
-        "max_doses": 5
+        "max_doses": 5,
+        "physical_defense_gain": -34
     },
     {
         "id": "util_048",
         "name": "魔灵丹",
-        "description": "永久 法伤 +22；寿元 -200 年（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
+        "description": "永久 法伤 +22、法防 -11（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
         "rank": "地品",
         "subtype": "permanent_attribute",
         "required_level_index": 10,
         "price": 1500,
         "effect_type": "permanent",
         "magic_damage_gain": 22,
-        "lifespan_gain": -200,
         "shop_weight": 200,
-        "max_doses": 5
+        "max_doses": 5,
+        "magic_defense_gain": -11
     },
     {
         "id": "util_049",
         "name": "噬魂丹",
-        "description": "永久 法伤 +69；寿元 -500 年（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
+        "description": "永久 法伤 +69、法防 -34（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
         "rank": "天品",
         "subtype": "permanent_attribute",
         "required_level_index": 13,
         "price": 4000,
         "effect_type": "permanent",
         "magic_damage_gain": 69,
-        "lifespan_gain": -500,
         "shop_weight": 100,
-        "max_doses": 5
+        "max_doses": 5,
+        "magic_defense_gain": -34
     },
     {
         "id": "util_050",
@@ -824,82 +787,36 @@
         "max_doses": 5
     },
     {
-        "id": "util_061",
-        "name": "小回灵丹",
-        "description": "恢复 500 灵气。",
-        "rank": "凡品",
-        "subtype": "instant_restore",
-        "required_level_index": 0,
-        "price": 100,
-        "effect_type": "instant",
-        "spiritual_qi_restore": 500,
-        "shop_weight": 1000
-    },
-    {
-        "id": "util_062",
-        "name": "回灵丹",
-        "description": "恢复 2,000 灵气。",
-        "rank": "灵品",
-        "subtype": "instant_restore",
-        "required_level_index": 3,
-        "price": 300,
-        "effect_type": "instant",
-        "spiritual_qi_restore": 2000,
-        "shop_weight": 500
-    },
-    {
-        "id": "util_063",
-        "name": "大回灵丹",
-        "description": "恢复 5,000 灵气。",
-        "rank": "地品",
-        "subtype": "instant_restore",
-        "required_level_index": 10,
-        "price": 800,
-        "effect_type": "instant",
-        "spiritual_qi_restore": 5000,
-        "shop_weight": 200
-    },
-    {
-        "id": "util_064",
-        "name": "满灵丹",
-        "description": "灵气瞬间回满。",
-        "rank": "天品",
-        "subtype": "instant_restore",
-        "required_level_index": 13,
-        "price": 2000,
-        "effect_type": "instant",
-        "spiritual_qi_restore": -1,
-        "shop_weight": 100
-    },
-    {
         "id": "util_065",
         "name": "燃血丹",
-        "description": "物伤+40%、法伤+40%，持续 10 分钟；燃烧寿元 100 年；同名刷新时长，同类取最强。",
+        "description": "物伤+40%、法伤+40%、物防-30%、法防-30%，持续 10 分钟；同名刷新时长，同类取最强。",
         "rank": "地品",
         "subtype": "combat_boost",
         "required_level_index": 10,
         "price": 2000,
         "effect_type": "temporary",
         "duration_minutes": 10,
-        "lifespan_cost_per_minute": 10,
         "shop_weight": 200,
         "physical_damage_multiplier": 0.4,
-        "magic_damage_multiplier": 0.4
+        "magic_damage_multiplier": 0.4,
+        "physical_defense_multiplier": -0.3,
+        "magic_defense_multiplier": -0.3
     },
     {
         "id": "util_066",
         "name": "焚命丹",
-        "description": "物伤+100%、法伤+100%，持续 10 分钟；燃烧寿元 300 年；同名刷新时长，同类取最强。",
+        "description": "物伤+100%、法伤+100%、物防-50%、法防-50%，持续 10 分钟；同名刷新时长，同类取最强。",
         "rank": "天品",
         "subtype": "combat_boost",
         "required_level_index": 13,
         "price": 8000,
         "effect_type": "temporary",
         "duration_minutes": 10,
-        "lifespan_cost_per_minute": 30,
         "shop_weight": 100,
         "physical_damage_multiplier": 1.0,
-        "magic_damage_multiplier": 1.0
+        "magic_damage_multiplier": 1.0,
+        "physical_defense_multiplier": -0.5,
+        "magic_defense_multiplier": -0.5
     },
     {
         "id": "util_067",
@@ -1260,21 +1177,9 @@
         "max_doses": 5
     },
     {
-        "id": "util_092",
-        "name": "破限丹·寿",
-        "description": "寿元 +3,000 年。",
-        "rank": "帝品",
-        "subtype": "permanent_attribute",
-        "required_level_index": 22,
-        "price": 80000,
-        "effect_type": "permanent",
-        "lifespan_gain": 3000,
-        "shop_weight": 20
-    },
-    {
         "id": "util_093",
         "name": "透支丹",
-        "description": "闭关修炼速度 +200%，持续 60 分钟；燃烧寿元 180 年；同名刷新时长，同类取最强。",
+        "description": "闭关修炼速度 +200%，持续 60 分钟；副作用：物伤-30%、法伤-30%、物防-30%、法防-30%；同名刷新时长，同类取最强。",
         "rank": "天品",
         "subtype": "cultivation_boost",
         "required_level_index": 13,
@@ -1282,13 +1187,16 @@
         "effect_type": "temporary",
         "duration_minutes": 60,
         "cultivation_multiplier": 2.0,
-        "lifespan_cost_per_minute": 3,
-        "shop_weight": 100
+        "shop_weight": 100,
+        "physical_damage_multiplier": -0.3,
+        "magic_damage_multiplier": -0.3,
+        "physical_defense_multiplier": -0.3,
+        "magic_defense_multiplier": -0.3
     },
     {
         "id": "util_094",
         "name": "极限透支丹",
-        "description": "闭关修炼速度 +300%，持续 60 分钟；燃烧寿元 360 年；同名刷新时长，同类取最强。",
+        "description": "闭关修炼速度 +300%，持续 60 分钟；副作用：物伤-50%、法伤-50%、物防-50%、法防-50%；同名刷新时长，同类取最强。",
         "rank": "皇品",
         "subtype": "cultivation_boost",
         "required_level_index": 16,
@@ -1296,20 +1204,22 @@
         "effect_type": "temporary",
         "duration_minutes": 60,
         "cultivation_multiplier": 3.0,
-        "lifespan_cost_per_minute": 6,
-        "shop_weight": 50
+        "shop_weight": 50,
+        "physical_damage_multiplier": -0.5,
+        "magic_damage_multiplier": -0.5,
+        "physical_defense_multiplier": -0.5,
+        "magic_defense_multiplier": -0.5
     },
     {
         "id": "util_095",
         "name": "强体丹",
-        "description": "永久 物伤 +22；寿元 +300 年（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
+        "description": "永久 物伤 +22（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
         "rank": "地品",
         "subtype": "permanent_attribute",
         "required_level_index": 10,
         "price": 3500,
         "effect_type": "permanent",
         "physical_damage_gain": 22,
-        "lifespan_gain": 300,
         "shop_weight": 200,
         "max_doses": 5
     },
@@ -1330,14 +1240,13 @@
     {
         "id": "util_097",
         "name": "体魄丹",
-        "description": "永久 物防 +16；寿元 +300 年（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
+        "description": "永久 物防 +16（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
         "rank": "地品",
         "subtype": "permanent_attribute",
         "required_level_index": 10,
         "price": 3500,
         "effect_type": "permanent",
         "physical_defense_gain": 16,
-        "lifespan_gain": 300,
         "shop_weight": 200,
         "max_doses": 5
     },
@@ -1354,84 +1263,6 @@
         "mental_power_gain": 53,
         "shop_weight": 200,
         "max_doses": 5
-    },
-    {
-        "id": "util_099",
-        "name": "回春丹",
-        "description": "服用后立即寿元 +200 年。",
-        "rank": "地品",
-        "subtype": "regeneration",
-        "required_level_index": 10,
-        "price": 2000,
-        "effect_type": "temporary",
-        "duration_minutes": 10,
-        "lifespan_regen_per_minute": 20,
-        "shop_weight": 200
-    },
-    {
-        "id": "util_100",
-        "name": "大回春丹",
-        "description": "服用后立即寿元 +1,500 年。",
-        "rank": "天品",
-        "subtype": "regeneration",
-        "required_level_index": 13,
-        "price": 8000,
-        "effect_type": "temporary",
-        "duration_minutes": 30,
-        "lifespan_regen_per_minute": 50,
-        "shop_weight": 100
-    },
-    {
-        "id": "util_101",
-        "name": "重生丹",
-        "description": "服用后立即寿元 +6,000 年。",
-        "rank": "皇品",
-        "subtype": "regeneration",
-        "required_level_index": 16,
-        "price": 30000,
-        "effect_type": "temporary",
-        "duration_minutes": 60,
-        "lifespan_regen_per_minute": 100,
-        "shop_weight": 50
-    },
-    {
-        "id": "util_102",
-        "name": "凝灵丹",
-        "description": "服用后立即灵气 +3,000。",
-        "rank": "灵品",
-        "subtype": "regeneration",
-        "required_level_index": 3,
-        "price": 500,
-        "effect_type": "temporary",
-        "duration_minutes": 30,
-        "spiritual_qi_regen_per_minute": 100,
-        "shop_weight": 500
-    },
-    {
-        "id": "util_103",
-        "name": "聚灵回复丹",
-        "description": "服用后立即灵气 +30,000。",
-        "rank": "地品",
-        "subtype": "regeneration",
-        "required_level_index": 10,
-        "price": 2000,
-        "effect_type": "temporary",
-        "duration_minutes": 60,
-        "spiritual_qi_regen_per_minute": 500,
-        "shop_weight": 200
-    },
-    {
-        "id": "util_104",
-        "name": "天灵回复丹",
-        "description": "服用后立即灵气 +240,000。",
-        "rank": "天品",
-        "subtype": "regeneration",
-        "required_level_index": 13,
-        "price": 8000,
-        "effect_type": "temporary",
-        "duration_minutes": 120,
-        "spiritual_qi_regen_per_minute": 2000,
-        "shop_weight": 100
     },
     {
         "id": "util_105",
@@ -1452,7 +1283,7 @@
     {
         "id": "util_106",
         "name": "本源丹",
-        "description": "永久 物伤 +5,000、法伤 +5,000、物防 +3,400、法防 +3,400、神识 +23,000；寿元 +2,000 年（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
+        "description": "永久 物伤 +5,000、法伤 +5,000、物防 +3,400、法防 +3,400、神识 +23,000（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
         "rank": "道品",
         "subtype": "permanent_attribute",
         "required_level_index": 25,
@@ -1463,14 +1294,13 @@
         "physical_defense_gain": 3400,
         "magic_defense_gain": 3400,
         "mental_power_gain": 23000,
-        "lifespan_gain": 2000,
         "shop_weight": 10,
         "max_doses": 5
     },
     {
         "id": "util_107",
         "name": "万灵丹",
-        "description": "永久 物伤 +19,000、法伤 +19,000、物防 +13,000、法防 +13,000、灵气上限 +390,000、神识 +84,000；寿元 +5,000 年（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
+        "description": "永久 物伤 +19,000、法伤 +19,000、物防 +13,000、法防 +13,000、灵气上限 +390,000、神识 +84,000（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
         "rank": "仙品",
         "subtype": "permanent_attribute",
         "required_level_index": 31,
@@ -1481,7 +1311,6 @@
         "physical_defense_gain": 13000,
         "magic_defense_gain": 13000,
         "mental_power_gain": 84000,
-        "lifespan_gain": 5000,
         "max_spiritual_qi_gain": 390000,
         "shop_weight": 5,
         "max_doses": 5
@@ -1489,7 +1318,7 @@
     {
         "id": "util_108",
         "name": "至尊丹",
-        "description": "永久 物伤 +110,000、法伤 +110,000、物防 +74,000、法防 +74,000、灵气上限 +2,100,000、神识 +480,000；寿元 +10,000 年（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
+        "description": "永久 物伤 +110,000、法伤 +110,000、物防 +74,000、法防 +74,000、灵气上限 +2,100,000、神识 +480,000（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
         "rank": "混元先天",
         "subtype": "permanent_attribute",
         "required_level_index": 35,
@@ -1500,44 +1329,8 @@
         "physical_defense_gain": 74000,
         "magic_defense_gain": 74000,
         "mental_power_gain": 480000,
-        "lifespan_gain": 10000,
         "max_spiritual_qi_gain": 2100000,
         "shop_weight": 1,
-        "max_doses": 5
-    },
-    {
-        "id": "util_109",
-        "name": "逆命丹",
-        "description": "永久 物伤 -69、法伤 -69、物防 -49、法防 -49；寿元 +5,000 年（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
-        "rank": "天品",
-        "subtype": "permanent_attribute",
-        "required_level_index": 13,
-        "price": 10000,
-        "effect_type": "permanent",
-        "physical_damage_gain": -69,
-        "magic_damage_gain": -69,
-        "physical_defense_gain": -49,
-        "magic_defense_gain": -49,
-        "lifespan_gain": 5000,
-        "shop_weight": 100,
-        "max_doses": 5
-    },
-    {
-        "id": "util_110",
-        "name": "献祭丹",
-        "description": "永久 物伤 +130、法伤 +130、物防 +87、法防 +87、神识 +570；寿元 -3,000 年（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
-        "rank": "皇品",
-        "subtype": "permanent_attribute",
-        "required_level_index": 16,
-        "price": 25000,
-        "effect_type": "permanent",
-        "physical_damage_gain": 130,
-        "magic_damage_gain": 130,
-        "physical_defense_gain": 87,
-        "magic_defense_gain": 87,
-        "mental_power_gain": 570,
-        "lifespan_gain": -3000,
-        "shop_weight": 50,
         "max_doses": 5
     },
     {
@@ -1638,7 +1431,7 @@
     {
         "id": "util_118",
         "name": "换血丹",
-        "description": "洗去所有永久属性丹带来的属性并重置服用次数（寿元不退）。",
+        "description": "洗去所有永久属性丹带来的属性并重置服用次数。",
         "rank": "地品",
         "subtype": "reset",
         "required_level_index": 10,
@@ -1671,54 +1464,6 @@
         "death_protection_multiplier": 0.5,
         "shop_weight": 5,
         "max_doses": 1
-    },
-    {
-        "id": "util_121",
-        "name": "小回血丹",
-        "description": "恢复 500 气血。",
-        "rank": "凡品",
-        "subtype": "instant_restore",
-        "required_level_index": 0,
-        "price": 100,
-        "effect_type": "instant",
-        "blood_qi_restore": 500,
-        "shop_weight": 1000
-    },
-    {
-        "id": "util_122",
-        "name": "回血丹",
-        "description": "恢复 2,000 气血。",
-        "rank": "灵品",
-        "subtype": "instant_restore",
-        "required_level_index": 3,
-        "price": 300,
-        "effect_type": "instant",
-        "blood_qi_restore": 2000,
-        "shop_weight": 500
-    },
-    {
-        "id": "util_123",
-        "name": "大回血丹",
-        "description": "恢复 5,000 气血。",
-        "rank": "地品",
-        "subtype": "instant_restore",
-        "required_level_index": 10,
-        "price": 800,
-        "effect_type": "instant",
-        "blood_qi_restore": 5000,
-        "shop_weight": 200
-    },
-    {
-        "id": "util_124",
-        "name": "满血丹",
-        "description": "气血瞬间回满。",
-        "rank": "天品",
-        "subtype": "instant_restore",
-        "required_level_index": 13,
-        "price": 2000,
-        "effect_type": "instant",
-        "blood_qi_restore": -1,
-        "shop_weight": 100
     },
     {
         "id": "util_125",
@@ -1773,57 +1518,6 @@
         "max_doses": 5
     },
     {
-        "id": "util_129",
-        "name": "凝血丹",
-        "description": "服用后立即气血 +3,000。",
-        "rank": "灵品",
-        "subtype": "regeneration",
-        "required_level_index": 3,
-        "price": 500,
-        "effect_type": "temporary",
-        "duration_minutes": 30,
-        "blood_qi_regen_per_minute": 100,
-        "shop_weight": 500
-    },
-    {
-        "id": "util_130",
-        "name": "聚血回复丹",
-        "description": "服用后立即气血 +30,000。",
-        "rank": "地品",
-        "subtype": "regeneration",
-        "required_level_index": 10,
-        "price": 2000,
-        "effect_type": "temporary",
-        "duration_minutes": 60,
-        "blood_qi_regen_per_minute": 500,
-        "shop_weight": 200
-    },
-    {
-        "id": "util_131",
-        "name": "天血回复丹",
-        "description": "服用后立即气血 +240,000。",
-        "rank": "天品",
-        "subtype": "regeneration",
-        "required_level_index": 13,
-        "price": 8000,
-        "effect_type": "temporary",
-        "duration_minutes": 120,
-        "blood_qi_regen_per_minute": 2000,
-        "shop_weight": 100
-    },
-    {
-        "id": "util_132",
-        "name": "帝血丹",
-        "description": "恢复 42,000 气血。",
-        "rank": "帝品",
-        "subtype": "instant_restore",
-        "required_level_index": 22,
-        "price": 30000,
-        "effect_type": "instant",
-        "blood_qi_restore": 42000,
-        "shop_weight": 20
-    },
-    {
         "id": "util_133",
         "name": "帝血容量丹",
         "description": "永久 气血上限 +10,000（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
@@ -1835,31 +1529,6 @@
         "max_blood_qi_gain": 10000,
         "shop_weight": 20,
         "max_doses": 5
-    },
-    {
-        "id": "util_134",
-        "name": "帝血回复丹",
-        "description": "服用后立即气血 +900,000。",
-        "rank": "帝品",
-        "subtype": "regeneration",
-        "required_level_index": 22,
-        "price": 35000,
-        "effect_type": "temporary",
-        "duration_minutes": 180,
-        "blood_qi_regen_per_minute": 5000,
-        "shop_weight": 20
-    },
-    {
-        "id": "util_135",
-        "name": "道血丹",
-        "description": "恢复 140,000 气血。",
-        "rank": "道品",
-        "subtype": "instant_restore",
-        "required_level_index": 25,
-        "price": 100000,
-        "effect_type": "instant",
-        "blood_qi_restore": 140000,
-        "shop_weight": 10
     },
     {
         "id": "util_136",
@@ -1875,31 +1544,6 @@
         "max_doses": 5
     },
     {
-        "id": "util_137",
-        "name": "道血回复丹",
-        "description": "服用后立即气血 +2,400,000。",
-        "rank": "道品",
-        "subtype": "regeneration",
-        "required_level_index": 25,
-        "price": 120000,
-        "effect_type": "temporary",
-        "duration_minutes": 240,
-        "blood_qi_regen_per_minute": 10000,
-        "shop_weight": 10
-    },
-    {
-        "id": "util_138",
-        "name": "仙血丹",
-        "description": "恢复 1,700,000 气血。",
-        "rank": "仙品",
-        "subtype": "instant_restore",
-        "required_level_index": 31,
-        "price": 400000,
-        "effect_type": "instant",
-        "blood_qi_restore": 1700000,
-        "shop_weight": 5
-    },
-    {
         "id": "util_139",
         "name": "仙血容量丹",
         "description": "永久 气血上限 +420,000（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
@@ -1913,31 +1557,6 @@
         "max_doses": 5
     },
     {
-        "id": "util_140",
-        "name": "仙血回复丹",
-        "description": "服用后立即气血 +7,200,000。",
-        "rank": "仙品",
-        "subtype": "regeneration",
-        "required_level_index": 31,
-        "price": 450000,
-        "effect_type": "temporary",
-        "duration_minutes": 360,
-        "blood_qi_regen_per_minute": 20000,
-        "shop_weight": 5
-    },
-    {
-        "id": "util_141",
-        "name": "混元血丹",
-        "description": "气血瞬间回满。",
-        "rank": "混元先天",
-        "subtype": "instant_restore",
-        "required_level_index": 35,
-        "price": 1500000,
-        "effect_type": "instant",
-        "blood_qi_restore": -1,
-        "shop_weight": 1
-    },
-    {
         "id": "util_142",
         "name": "太古混元血容丹",
         "description": "永久 气血上限 +2,300,000（限 5 颗，药效逐颗递减 100/80/60/40/20%）。",
@@ -1949,18 +1568,5 @@
         "max_blood_qi_gain": 2300000,
         "shop_weight": 1,
         "max_doses": 5
-    },
-    {
-        "id": "util_143",
-        "name": "混元血回复丹",
-        "description": "服用后立即气血 +36,000,000。",
-        "rank": "混元先天",
-        "subtype": "regeneration",
-        "required_level_index": 35,
-        "price": 1800000,
-        "effect_type": "temporary",
-        "duration_minutes": 720,
-        "blood_qi_regen_per_minute": 50000,
-        "shop_weight": 1
     }
 ]

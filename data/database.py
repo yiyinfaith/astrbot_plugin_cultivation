@@ -135,8 +135,7 @@ class DataBase:
                 pills_inventory TEXT NOT NULL DEFAULT '{}',
                 storage_ring TEXT NOT NULL DEFAULT '基础储物戒',
                 storage_ring_items TEXT NOT NULL DEFAULT '{}',
-                ascension INTEGER NOT NULL DEFAULT 0,
-                qi_updated_at INTEGER NOT NULL DEFAULT 0
+                ascension INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE INDEX IF NOT EXISTS idx_players_level ON players(level_index DESC, experience DESC);
@@ -239,7 +238,6 @@ class DataBase:
             """
         )
         await self._ensure_column("players", "ascension", "INTEGER NOT NULL DEFAULT 0")
-        await self._ensure_column("players", "qi_updated_at", "INTEGER NOT NULL DEFAULT 0")
         await self._ensure_column("spirit_farm_profiles", "locked_herbs", "TEXT NOT NULL DEFAULT '[]'")
         await self._ensure_column("spirit_farm_plots", "is_withered", "INTEGER NOT NULL DEFAULT 0")
         await self._ensure_column("spirit_farm_plots", "pests_cleared_at", "INTEGER NOT NULL DEFAULT 0")
@@ -298,10 +296,7 @@ class DataBase:
             storage_ring=row["storage_ring"],
             storage_ring_items=row["storage_ring_items"],
             ascension=int(row["ascension"]) if "ascension" in keys else 0,
-            qi_updated_at=int(row["qi_updated_at"]) if "qi_updated_at" in keys else 0,
         )
-        # 惰性结算灵气/气血自然恢复（只依赖已持久化的时间戳，重复读取结果一致）
-        player.apply_natural_regen()
         return player
 
     async def get_player(self, user_id: str) -> Optional[Player]:
@@ -384,8 +379,8 @@ class DataBase:
                     magic_damage, physical_damage, magic_defense, physical_defense,
                     mental_power, active_pill_effects, permanent_pill_gains,
                     has_resurrection_pill, has_debuff_shield, pills_inventory,
-                    storage_ring, storage_ring_items, ascension, qi_updated_at
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    storage_ring, storage_ring_items, ascension
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """,
                 (
                     player.user_id,
@@ -421,7 +416,6 @@ class DataBase:
                     player.storage_ring,
                     player.storage_ring_items,
                     int(player.ascension),
-                    int(player.qi_updated_at),
                 ),
             )
             await conn.execute(
@@ -450,7 +444,7 @@ class DataBase:
                 active_pill_effects = ?, permanent_pill_gains = ?,
                 has_resurrection_pill = ?, has_debuff_shield = ?,
                 pills_inventory = ?, storage_ring = ?, storage_ring_items = ?,
-                ascension = ?, qi_updated_at = ?
+                ascension = ?
             WHERE user_id = ?
             """,
             (
@@ -486,7 +480,6 @@ class DataBase:
                 player.storage_ring,
                 player.storage_ring_items,
                 int(player.ascension),
-                int(player.qi_updated_at),
                 player.user_id,
             ),
         )

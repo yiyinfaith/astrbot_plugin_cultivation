@@ -11,7 +11,6 @@
   "shovel_exp_minutes": 0.5,
   "steal_min_keep": 1,
   "steal_max_per_plot": 2,
-  "steal_fail_hp_loss_ratio": 0.12,
   "steal_fail_gold_minutes": 5,
   "plot_unlocks": [
     {"plot_index": 1, "cost": 0, "required_level": 0},

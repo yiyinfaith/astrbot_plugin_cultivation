@@ -170,7 +170,7 @@ class AdminApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
             json.dumps(payload, ensure_ascii=False)
 
         # 编辑、调资源、发放与移除背包
-        await self.api.call(self.api.player_update, body={"user_id": "a1", "level_index": 5, "lifespan": 300})
+        await self.api.call(self.api.player_update, body={"user_id": "a1", "level_index": 5})
         adj = await self.api.call(self.api.player_adjust, body={"user_id": "a1", "gold_delta": 888, "exp_delta": 500})
         self.assertEqual(adj["gold"], 2888)
         await self.api.call(self.api.player_inventory_add, body={"user_id": "a1", "item_name": "筑基丹", "count": 2})

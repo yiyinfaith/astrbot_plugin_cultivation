@@ -310,14 +310,14 @@ function renderSidebar() {
   return `
     <aside class="sidebar">
       <div class="brand">
-        <img src="./logo.png?v=1.2.0" alt="修仙世界" />
+        <img src="./logo.png?v=1.0.0.20261210" alt="修仙世界" />
         <div>
           <strong>修仙世界</strong>
           <span>管理控制台</span>
         </div>
       </div>
       <nav class="nav">${navHtml}</nav>
-      <div class="sidebar-foot">v${esc(state.meta?.version || '1.2.0')}</div>
+      <div class="sidebar-foot">v${esc(state.meta?.version || '1.0.0')}</div>
     </aside>`;
 }
 
@@ -1148,7 +1148,6 @@ async function openEditPlayerDialog(userId) {
         <div class="field"><label>道号</label><input name="user_name" value="${esc(p.user_name)}" required /></div>
         <div class="field"><label>境界</label><select name="level_index">${levels.map(l => `<option value="${l.index}"${l.index === p.level_index ? ' selected' : ''}>${l.index}. ${esc(l.name)}</option>`).join('')}</select></div>
         <div class="field"><label>灵根</label><select name="spiritual_root">${roots.map(r => `<option value="${esc(r)}"${r === p.spiritual_root ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select></div>
-        <div class="field"><label>寿元</label><input type="number" name="lifespan" value="${p.lifespan}" min="0" /></div>
         <div class="field"><label>飞升转数</label><input type="number" name="ascension" value="${p.ascension || 0}" min="0" max="99" /></div>
         <div class="field"><label>修为</label><input type="number" name="experience" value="${p.experience}" min="0" /></div>
         <div class="field"><label>灵石</label><input type="number" name="gold" value="${p.gold}" min="0" /></div>
@@ -1162,7 +1161,6 @@ async function openEditPlayerDialog(userId) {
         user_name: fd.get('user_name'),
         level_index: Number(fd.get('level_index')),
         spiritual_root: fd.get('spiritual_root'),
-        lifespan: Number(fd.get('lifespan')),
         ascension: Number(fd.get('ascension')),
         experience: Number(fd.get('experience')),
         gold: Number(fd.get('gold')),

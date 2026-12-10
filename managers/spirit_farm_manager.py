@@ -731,11 +731,6 @@ class SpiritFarmManager:
                 thief_profile.steal_fail_count += 1
                 gold_pen = min(thief.gold, self._gold_minutes(thief, "steal_fail_gold_minutes", 5))
                 thief.gold -= gold_pen
-                loss_ratio = float(self.cfg.get("steal_fail_hp_loss_ratio", 0.12))
-                if thief.cultivation_type == "灵修":
-                    thief.spiritual_qi = max(10, int(thief.spiritual_qi * (1.0 - loss_ratio)))
-                else:
-                    thief.blood_qi = max(10, int(thief.blood_qi * (1.0 - loss_ratio)))
                 await self.db.update_player(thief)
                 await self.db.update_farm_profile(thief_profile)
 

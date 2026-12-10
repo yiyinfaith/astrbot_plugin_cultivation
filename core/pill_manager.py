@@ -3,7 +3,6 @@
 设计约定：
 - 修炼/战斗类增益一律限时，同名丹药再次服用只刷新持续时间，同类效果只取最强增益与最重减益，不连乘叠加。
 - 永久属性丹有服用上限，逐颗递减（100%/80%/60%/40%/20%），换血丹可洗去已得属性并重置次数。
-- 寿元消耗类丹药按「每分钟消耗 × 持续分钟」一次性扣除，寿元不足时拒绝服用。
 """
 
 from __future__ import annotations
@@ -245,16 +244,14 @@ class PillManager:
 
     @staticmethod
     def max_doses_of(pill: Dict[str, Any]) -> Optional[int]:
-        """永久类丹药的服用上限；只加寿元的续命丹不限次数。"""
+        """永久类丹药的服用上限。"""
         if pill.get("max_doses") is not None:
             return max(1, int(pill["max_doses"]))
         subtype = pill.get("subtype", "")
         if subtype in ("special", "death_protection"):
             return 1
         if subtype in ("permanent_attribute", "permanent_buff"):
-            if any(int(pill.get(k) or 0) for k, _, _ in PERMANENT_KEYS):
-                return DEFAULT_MAX_DOSES
-            return None
+            return DEFAULT_MAX_DOSES
         return None
 
     @staticmethod
@@ -287,12 +284,8 @@ class PillManager:
                 continue
             setattr(player, attr, nxt)
             gains[attr] = int(gains.get(attr, 0)) + actual
-            if attr == "max_spiritual_qi" and actual > 0:
-                player.spiritual_qi = min(player.max_spiritual_qi, player.spiritual_qi + actual)
-            elif attr == "max_blood_qi" and actual > 0:
-                player.blood_qi = min(player.max_blood_qi, player.blood_qi + actual)
             notes.append(f"{label}{actual:+,}")
-        player.clamp_resources()
+        player.restore_all_resources()
         return notes
 
     # ------------------------------------------------------------------ 服用入口
@@ -327,10 +320,8 @@ class PillManager:
             return True, f"服下【{pill_name}】x{count}，滚滚药力化作修为 +{total_gain:,}（当前修为：{player.experience:,}）。"
 
         batchable = pill.get("pill_category") == "legacy" or subtype in (
-            "instant_restore",
             "permanent_attribute",
             "permanent_buff",
-            "regeneration",
         )
         if count > 1 and not batchable:
             return False, f"「{pill_name}」药效同名不叠加，每次只能服用 1 颗（再次服用会刷新持续时间）。"
@@ -359,9 +350,6 @@ class PillManager:
             return self._use_legacy(player, pill)
 
         # 前置校验（不消耗丹药）
-        life_cost = int(float(pill.get("lifespan_cost_per_minute") or 0) * dur_min)
-        if life_cost > 0 and int(player.lifespan) <= life_cost:
-            return False, f"「{pill_name}」需燃烧寿元 {life_cost:,} 年，你的寿元仅剩 {player.lifespan:,} 年，强行服用必将身死道消！"
         if subtype == "resurrection" and player.has_resurrection_pill:
             return False, "丹田内已有护魂金光，回生之力无法叠加，待消耗后再服用。"
         if subtype in ("protection", "debuff_shield") and player.has_debuff_shield:
@@ -379,50 +367,19 @@ class PillManager:
         ok, err = self.remove_pill(player, pill_name, 1)
         if not ok:
             return False, err
-        if life_cost > 0:
-            player.lifespan = max(0, int(player.lifespan) - life_cost)
-        cost_note = f"（燃烧寿元 {life_cost:,} 年，剩余 {player.lifespan:,} 年）" if life_cost > 0 else ""
 
         if subtype == "resurrection" or pill.get("resurrects"):
             player.has_resurrection_pill = True
-            life_add = int(pill.get("lifespan_gain") or 0)
-            extra = ""
-            if life_add > 0:
-                player.lifespan += life_add
-                extra = f"，寿元 +{life_add:,} 年"
-            return True, f"服下【{pill_name}】，一道护魂金光萦绕丹田，可抵御一次破境反噬跌境{extra}！"
+            return True, f"服下【{pill_name}】，一道护魂金光萦绕丹田，可抵御一次破境反噬跌境！"
 
         if subtype in ("protection", "debuff_shield") or pill.get("blocks_next_debuff"):
             player.has_debuff_shield = True
             return True, f"服下【{pill_name}】，神魂稳固，可抵挡下一次他人施放的毒丹！"
 
-        if subtype == "instant_restore":
-            notes = []
-            for raw_key, cur_attr, max_attr, label in (
-                ("spiritual_qi_restore", "spiritual_qi", "max_spiritual_qi", "灵气"),
-                ("blood_qi_restore", "blood_qi", "max_blood_qi", "气血"),
-            ):
-                raw = float(pill.get(raw_key) or 0)
-                if raw == 0:
-                    continue
-                mx = int(getattr(player, max_attr))
-                add = mx if raw < 0 else (int(mx * raw) if raw <= 1 else int(raw))
-                setattr(player, cur_attr, min(mx, int(getattr(player, cur_attr)) + add))
-                notes.append(f"{label} {int(getattr(player, cur_attr)):,}/{mx:,}")
-            if not notes:
-                player.change_main_resource(int(player.get_main_resource()[1] * 0.5))
-                cur, mx = player.get_main_resource()
-                notes.append(f"{player.main_resource_name()} {cur:,}/{mx:,}")
-            return True, f"服下【{pill_name}】，{'、'.join(notes)}。"
-
         if subtype in ("permanent_attribute", "permanent_buff"):
             factor = self.dose_factor(taken) if max_doses is not None else 1.0
             deltas = [(attr, label, int(pill.get(k) or 0)) for k, attr, label in PERMANENT_KEYS]
             notes = self._apply_permanent(player, gains, deltas, factor)
-            life = int(pill.get("lifespan_gain") or 0)
-            if life:
-                player.lifespan = max(0, int(player.lifespan) + life)
-                notes.append(f"寿元{life:+,}")
             side = ""
             cm = float(pill.get("cultivation_multiplier") or 0)
             if cm:
@@ -471,30 +428,10 @@ class PillManager:
                 setattr(player, attr, max(ATTR_FLOOR.get(attr, 1), cur - val))
                 removed.append(f"{label}{-val:+,}")
             gains.pop("_doses", None)
-            gains.pop("lifespan", None)
-            player.clamp_resources()
+            player.restore_all_resources()
             player.set_permanent_pill_gains(gains)
             detail = "、".join(removed) if removed else "此前未服用过永久丹药"
             return True, f"服下【{pill_name}】，洗去周身丹毒：{detail}。所有永久属性丹的服用次数已重置，可重新规划丹道！"
-
-        if subtype == "regeneration":
-            notes = []
-            life_rate = float(pill.get("lifespan_regen_per_minute") or 0)
-            if life_rate > 0:
-                life_add = int(life_rate * dur_min)
-                player.lifespan += life_add
-                notes.append(f"寿元 +{life_add:,} 年")
-            for key, cur_attr, max_attr, label in (
-                ("spiritual_qi_regen_per_minute", "spiritual_qi", "max_spiritual_qi", "灵气"),
-                ("blood_qi_regen_per_minute", "blood_qi", "max_blood_qi", "气血"),
-            ):
-                rate = float(pill.get(key) or 0)
-                if rate <= 0:
-                    continue
-                mx = int(getattr(player, max_attr))
-                setattr(player, cur_attr, min(mx, int(getattr(player, cur_attr)) + int(rate * dur_min)))
-                notes.append(f"{label} {int(getattr(player, cur_attr)):,}/{mx:,}")
-            return True, f"服下【{pill_name}】，生机勃发：{'、'.join(notes) or '气血调和'}。"
 
         if subtype == "chaos_boost":
             if random.random() < 0.55:
@@ -509,7 +446,7 @@ class PillManager:
             side = self._apply_stat_multipliers(player, pill, dur_min)
             side_note = f"\n⚠️ 副作用：{'、'.join(side)}（同时长）" if side else ""
             ref_note = "（同名药效已刷新时长，不叠加）" if refreshed else ""
-            return True, f"✨ 服下【{pill_name}】，闭关修炼速度 {_fmt_pct(delta)}，持续 {dur_min} 分钟{ref_note}{cost_note}{side_note}"
+            return True, f"✨ 服下【{pill_name}】，闭关修炼速度 {_fmt_pct(delta)}，持续 {dur_min} 分钟{ref_note}{side_note}"
 
         if subtype in ("combat_boost", "defensive_boost"):
             notes = self._apply_stat_multipliers(player, pill, dur_min)
@@ -518,7 +455,7 @@ class PillManager:
                 self._add_temp_effect(player, pill_name, fallback, 1.2, dur_min)
                 notes = ["攻势+20%" if subtype == "combat_boost" else "防御+20%"]
             prefix = "⚔️" if subtype == "combat_boost" else "🛡️"
-            return True, f"{prefix} 服下【{pill_name}】：{'、'.join(notes)}（持续 {dur_min} 分钟，同名不叠加）{cost_note}"
+            return True, f"{prefix} 服下【{pill_name}】：{'、'.join(notes)}（持续 {dur_min} 分钟，同名不叠加）"
 
         if subtype == "breakthrough_boost":
             bonus = float(pill.get("breakthrough_bonus", 0.10) or 0.10)
@@ -541,21 +478,20 @@ class PillManager:
         max_doses = int(pill.get("max_doses") or DEFAULT_MAX_DOSES)
         book = self._dose_book(gains, "_doses")
         taken = int(book.get(pill_name, 0))
-        _, main_max = player.main_resource_fields()
+        main_max = "max_blood_qi" if player.cultivation_type == "体修" else "max_spiritual_qi"
         perm_deltas: List[Tuple[str, str, int]] = []
         atk = int(eff.get("add_attack", 0) or 0)
         dfn = int(eff.get("add_defense", 0) or 0)
         perm_deltas += [("physical_damage", "物伤", atk), ("magic_damage", "法伤", atk)]
         perm_deltas += [("physical_defense", "物防", dfn), ("magic_defense", "法防", dfn)]
-        perm_deltas.append((main_max, f"{player.main_resource_name()}上限", int(eff.get("add_max_hp", 0) or 0)))
+        perm_deltas.append((main_max, ("气血上限" if player.cultivation_type == "体修" else "灵气上限"), int(eff.get("add_max_hp", 0) or 0)))
         perm_deltas.append(("max_spiritual_qi", "灵气上限", int(eff.get("add_spiritual_power", 0) or 0)))
         perm_deltas.append(("mental_power", "神识", int(eff.get("add_mental_power", 0) or 0)))
         has_perm = any(v for _, _, v in perm_deltas)
         exp = int(eff.get("add_experience", 0) or 0)
-        hp = int(eff.get("add_hp", 0) or 0)
         bt = float(eff.get("add_breakthrough_bonus", 0) or 0)
         perm_exhausted = has_perm and taken >= max_doses
-        if perm_exhausted and not (exp > 0 or hp > 0):
+        if perm_exhausted and exp <= 0:
             return False, f"「{pill_name}」已服用 {taken}/{max_doses} 颗，丹毒积身、药力不再生效，服用换血丹可重置。"
 
         ok, err = self.remove_pill(player, pill_name, 1)
@@ -572,9 +508,6 @@ class PillManager:
             book[pill_name] = taken + 1
             gains["_doses"] = book
             player.set_permanent_pill_gains(gains)
-        if hp:
-            actual = player.change_main_resource(hp)
-            notes.append(f"{player.main_resource_name()}{actual:+,}")
         if bt:
             self._add_temp_effect(player, pill_name, "breakthrough_bonus", bt, LEGACY_BREAKTHROUGH_MINUTES)
             notes.append(f"破境成功率{bt:+.0%}（{LEGACY_BREAKTHROUGH_MINUTES} 分钟）")
@@ -619,8 +552,6 @@ class PillManager:
             eff = pill.get("effect") or {}
             if eff.get("add_experience"):
                 parts.append(f"修为 {int(eff['add_experience']):+,}")
-            if eff.get("add_hp"):
-                parts.append(f"主修灵气/气血 {int(eff['add_hp']):+,}")
             perm = []
             if eff.get("add_attack"):
                 perm.append(f"双攻 {int(eff['add_attack']):+,}")
@@ -654,29 +585,15 @@ class PillManager:
                 ) or "攻势-20%"
             return f"毒丹，用「修仙施毒」对他人使用：{body}，持续 {dur} 分钟；定魂丹可抵挡"
         if subtype == "resurrection":
-            life = int(pill.get("lifespan_gain") or 0)
-            return "护魂：抵挡一次破境失败的跌境" + (f"，并增加寿元 {life:,} 年" if life else "") + "；不可叠加"
+            return "护魂：抵挡一次破境失败的跌境；不可叠加"
         if subtype in ("protection", "debuff_shield"):
             return "定魂护盾：抵挡下一次他人施放的毒丹；不可叠加"
-        if subtype == "instant_restore":
-            for key, label in (("spiritual_qi_restore", "灵气"), ("blood_qi_restore", "气血")):
-                raw = float(pill.get(key) or 0)
-                if raw < 0:
-                    parts.append(f"{label}瞬间回满")
-                elif 0 < raw <= 1:
-                    parts.append(f"恢复 {raw:.0%} {label}")
-                elif raw > 1:
-                    parts.append(f"恢复 {int(raw):,} {label}")
-            return "、".join(parts) or "恢复 50% 主修资源"
         if subtype in ("permanent_attribute", "permanent_buff"):
             for k, _, label in PERMANENT_KEYS:
                 v = int(pill.get(k) or 0)
                 if v:
                     parts.append(f"{label} {v:+,}")
             body = "永久 " + "、".join(parts) if parts else ""
-            life = int(pill.get("lifespan_gain") or 0)
-            if life:
-                body = (body + "；" if body else "") + f"寿元 {life:+,} 年"
             md = self.max_doses_of(pill)
             if md is not None:
                 body += f"（限 {md} 颗，药效逐颗递减 100/80/60/40/20%）"
@@ -689,31 +606,18 @@ class PillManager:
         if subtype == "death_protection":
             return f"突破失败的跌境概率永久 ×{float(pill.get('death_protection_multiplier', 0.5)):.0%}（限 {self.max_doses_of(pill)} 颗，飞升保留）"
         if subtype == "reset":
-            return "洗去所有永久属性丹带来的属性并重置服用次数（寿元不退）"
-        if subtype == "regeneration":
-            life = float(pill.get("lifespan_regen_per_minute") or 0)
-            if life:
-                parts.append(f"寿元 +{int(life * dur):,} 年")
-            sq = float(pill.get("spiritual_qi_regen_per_minute") or 0)
-            if sq:
-                parts.append(f"灵气 +{int(sq * dur):,}")
-            bq = float(pill.get("blood_qi_regen_per_minute") or 0)
-            if bq:
-                parts.append(f"气血 +{int(bq * dur):,}")
-            return "服用后立即" + "、".join(parts) if parts else "调和气血"
+            return "洗去所有永久属性丹带来的属性并重置服用次数"
         if subtype == "chaos_boost":
             return f"55% 概率攻势 +35%，否则防御 -25%，持续 {dur} 分钟"
 
-        life_cost = int(float(pill.get("lifespan_cost_per_minute") or 0) * dur)
-        cost = f"；燃烧寿元 {life_cost:,} 年" if life_cost else ""
         stats = "、".join(f"{label}{_fmt_pct(float(pill[k]))}" for k, _, label in STAT_MULT_KEYS if pill.get(k))
         if subtype == "cultivation_boost":
             body = f"闭关修炼速度 {_fmt_pct(float(pill.get('cultivation_multiplier', 0.3) or 0.3))}，持续 {dur} 分钟"
             if stats:
                 body += f"；副作用：{stats}"
-            return body + cost + "；同名刷新时长，同类取最强"
+            return body + "；同名刷新时长，同类取最强"
         if subtype in ("combat_boost", "defensive_boost"):
-            return f"{stats or ('攻势+20%' if subtype == 'combat_boost' else '防御+20%')}，持续 {dur} 分钟{cost}；同名刷新时长，同类取最强"
+            return f"{stats or ('攻势+20%' if subtype == 'combat_boost' else '防御+20%')}，持续 {dur} 分钟；同名刷新时长，同类取最强"
         if subtype == "breakthrough_boost":
             return f"破境成功率 +{float(pill.get('breakthrough_bonus', 0.1)):.0%}，持续 {dur} 分钟；同类取最高"
         return f"修炼速度 +10%，持续 {dur} 分钟"

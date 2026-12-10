@@ -150,30 +150,6 @@
     "success_rate": 80
   },
   {
-    "id": 14,
-    "name": "回灵丹",
-    "level_required": 3,
-    "materials": {
-      "百年灵草": 2,
-      "寒玉莲": 1,
-      "灵石": 240
-    },
-    "output_count": 2,
-    "success_rate": 85
-  },
-  {
-    "id": 15,
-    "name": "回血丹",
-    "level_required": 3,
-    "materials": {
-      "百年灵草": 2,
-      "赤血草": 2,
-      "灵石": 240
-    },
-    "output_count": 2,
-    "success_rate": 85
-  },
-  {
     "id": 16,
     "name": "狂暴丹",
     "level_required": 3,

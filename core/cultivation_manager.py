@@ -30,11 +30,6 @@ for _tier_key, _spd, _names in SPIRIT_ROOT_POOLS:
 ROOT_SPEED_MAP["先天道体"] = 1.6
 ROOT_SPEED_MAP["五行道体"] = 1.55
 
-# 寿元：闭关/历练每修行 1 小时消耗 1 年；耗尽后修为收益减半、破境成功率 -10%
-LIFESPAN_YEARS_PER_HOUR = 1.0
-EXHAUSTED_EXP_MULT = 0.5
-EXHAUSTED_BREAKTHROUGH_PENALTY = 0.10
-
 
 class CultivationManager:
     def __init__(self, config_manager: ConfigManager, settings: GameSettings):
@@ -97,7 +92,6 @@ class CultivationManager:
             mental_power=random.randint(90, 130),
         )
         player.set_storage_ring_items({"青灵草种": 2})
-        player.qi_updated_at = int(time.time())
         return player
 
     # ---------- 统一奖励折算：所有日常/社交奖励按「当前境界 N 分钟闭关」计算 ----------
@@ -114,21 +108,6 @@ class CultivationManager:
 
     def gold_for_minutes(self, level_index: int, minutes: float) -> int:
         return max(1, int(round(self.gold_per_minute(level_index) * float(minutes))))
-
-    # ---------- 寿元 ----------
-    @staticmethod
-    def lifespan_exhausted(player: Player) -> bool:
-        return int(player.lifespan) <= 0
-
-    @staticmethod
-    def consume_lifespan(player: Player, minutes: float) -> int:
-        """按修行时长扣减寿元（不低于 0），返回实际消耗年数。"""
-        years = int(max(0.0, float(minutes)) / 60.0 * LIFESPAN_YEARS_PER_HOUR)
-        if years <= 0:
-            return 0
-        used = min(int(player.lifespan), years)
-        player.lifespan = max(0, int(player.lifespan) - years)
-        return used
 
     # ---------- 飞升 ----------
     def ascension_exp_required(self, cultivation_type: str = "灵修") -> int:
@@ -147,7 +126,6 @@ class CultivationManager:
         player.level_index = 0
         player.experience = 0
         player.level_up_rate = 0
-        player.lifespan = 100 + 200 * player.ascension
         for attr in (
             "max_spiritual_qi",
             "max_blood_qi",
@@ -227,8 +205,5 @@ class CultivationManager:
         base_per_min = self.get_base_exp_per_minute(player.level_index, player.cultivation_type)
         root_speed = self.get_root_speed(player.spiritual_root)
         total_mult = root_speed * (1.0 + max(0.0, technique_bonus)) * max(0.1, pill_exp_multiplier)
-        # 寿元耗尽后的时段修为减半（闭关途中耗尽时按分钟拆分计算）
-        full_min = min(effective_min, max(0, int(player.lifespan)) * 60.0 / LIFESPAN_YEARS_PER_HOUR)
-        weighted_min = full_min + (effective_min - full_min) * EXHAUSTED_EXP_MULT
-        gained = int(weighted_min * base_per_min * total_mult)
+        gained = int(effective_min * base_per_min * total_mult)
         return effective_min, max(1, gained), elapsed_sec

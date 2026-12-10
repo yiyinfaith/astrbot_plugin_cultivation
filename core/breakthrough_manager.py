@@ -7,15 +7,12 @@ from typing import Dict, List, Optional, Tuple
 
 from ..config_manager import ConfigManager
 from ..models import Player
-from .cultivation_manager import EXHAUSTED_BREAKTHROUGH_PENALTY
 from .game_settings import GameSettings
 from .pill_manager import PillManager
 
 
 MAX_PITY_BONUS = 45          # 化神前灵草 + 失败悟道保底最高累计 +45% 成功率
 MIN_PITY_BONUS = 25          # 仙境后保底上限不低于 +25%
-BREAKTHROUGH_MIN_RESOURCE = 0.5   # 突破需主修资源（灵气/气血）不少于上限 50%
-BREAKTHROUGH_FAIL_RESOURCE_LOSS = 0.4  # 突破失败额外损耗 40% 主修资源上限
 
 
 def pity_cap(next_level_index: int) -> int:
@@ -31,7 +28,6 @@ def level_gains(level_cfg: Dict, cultivation_type: str) -> Dict[str, int]:
     sq_gain = int(level_cfg.get("breakthrough_spiritual_qi_gain", 0))
     bq_gain = int(level_cfg.get("breakthrough_blood_qi_gain", 0))
     gains = {
-        "lifespan": int(level_cfg.get("breakthrough_lifespan_gain", 30)),
         "mental_power": int(level_cfg.get("breakthrough_mental_power_gain", 15)),
         "physical_damage": int(level_cfg.get("breakthrough_physical_damage_gain", 0)),
         "magic_damage": int(level_cfg.get("breakthrough_magic_damage_gain", 0)),
@@ -74,8 +70,7 @@ class BreakthroughManager:
         pity_bonus = min(cap / 100.0, max(0, player.level_up_rate) / 100.0)
         pill_mults = self.pill_manager.get_active_multipliers(player)
         temp_bonus = float(pill_mults.get("breakthrough_bonus", 0.0))
-        exhausted_penalty = EXHAUSTED_BREAKTHROUGH_PENALTY if int(player.lifespan) <= 0 else 0.0
-        total_rate = min(0.95, max(0.01, base_rate + pity_bonus + temp_bonus - exhausted_penalty))
+        total_rate = min(0.95, max(0.01, base_rate + pity_bonus + temp_bonus))
 
         inv = player.get_pills_inventory()
         matching_pills: List[str] = []
@@ -101,10 +96,6 @@ class BreakthroughManager:
             "herb_bonus": pity_bonus,
             "pity_cap": cap,
             "temp_bonus": temp_bonus,
-            "exhausted_penalty": exhausted_penalty,
-            "resource_name": player.main_resource_name(),
-            "resource_ratio": player.main_resource_ratio(),
-            "resource_ok": player.main_resource_ratio() >= BREAKTHROUGH_MIN_RESOURCE,
             "total_rate": total_rate,
             "matching_pills": matching_pills,
         }
@@ -121,15 +112,6 @@ class BreakthroughManager:
             return (
                 False,
                 f"修为尚未圆满！突破至【{info['next_level']}】需要 {info['required_exp']:,} 修为，还差 {diff:,}。",
-                False,
-            )
-
-        if not info["resource_ok"]:
-            rname = info["resource_name"]
-            return (
-                False,
-                f"{rname}不足！破境需{rname}不少于上限的 {BREAKTHROUGH_MIN_RESOURCE:.0%}"
-                f"（当前 {info['resource_ratio']:.0%}）。闭关满 30 分钟出关、服用回复丹或静候自然恢复后再来。",
                 False,
             )
 
@@ -167,21 +149,18 @@ class BreakthroughManager:
                 (
                     f"{pill_note}⚡ 雷劫散尽，破境成功！\n"
                     f"境界跃升：【{info['current_level']}】→【{info['next_level']}】\n"
-                    f"属性精进：寿元+{gains['lifespan']}｜法伤+{gains['magic_damage']} 物伤+{gains['physical_damage']}｜"
+                    f"属性精进：法伤+{gains['magic_damage']} 物伤+{gains['physical_damage']}｜"
                     f"法防+{gains['magic_defense']} 物防+{gains['physical_defense']}｜神识+{gains['mental_power']}\n"
-                    f"本次成功率：{final_rate:.1%}，灵气气血已全部回满！"
+                    f"本次成功率：{final_rate:.1%}"
                 ),
                 False,
             )
 
-        # 突破失败：损失 10% 当前修为与 40% 主修资源，并积累 +5% 悟道保底成功率
+        # 突破失败：损失 10% 当前修为，并积累 +5% 悟道保底成功率
         exp_loss = max(50, int(player.experience * 0.10))
         player.experience = max(0, player.experience - exp_loss)
         cap = info["pity_cap"]
         player.level_up_rate = min(cap, max(player.level_up_rate, 0) + self.FAIL_PITY_STEP)
-        _, res_max = player.get_main_resource()
-        player.change_main_resource(-int(res_max * BREAKTHROUGH_FAIL_RESOURCE_LOSS))
-        rname = info["resource_name"]
 
         death_prob = random.uniform(
             self.settings.breakthrough_death_min,
@@ -200,7 +179,7 @@ class BreakthroughManager:
                     (
                         f"{pill_note}💥 突破【{info['next_level']}】失败并引发心魔反噬！\n"
                         f"千钧一发之际，丹田内的【回生丹】金光护主，保住了你的境界与性命！\n"
-                        f"（修为折损 {exp_loss:,}，{rname}大损，悟道保底已提升至 +{player.level_up_rate}%，回生丹效果已消耗）"
+                        f"（修为折损 {exp_loss:,}，悟道保底已提升至 +{player.level_up_rate}%，回生丹效果已消耗）"
                     ),
                     False,
                 )
@@ -210,13 +189,12 @@ class BreakthroughManager:
                 # 跌境：扣回当前境界突破时获得的全部属性，杜绝「跌境—再突破」刷属性
                 lost = level_gains(levels[player.level_index], player.cultivation_type)
                 for attr, val in lost.items():
-                    floor_val = 0 if attr == "lifespan" else 1
-                    setattr(player, attr, max(floor_val, int(getattr(player, attr)) - val))
-                player.clamp_resources()
+                    setattr(player, attr, max(1, int(getattr(player, attr)) - val))
+                player.restore_all_resources()
                 player.level_index -= 1
                 lost_note = (
                     f"\n道基受损：法伤-{lost['magic_damage']} 物伤-{lost['physical_damage']}｜"
-                    f"法防-{lost['magic_defense']} 物防-{lost['physical_defense']}｜神识-{lost['mental_power']}｜寿元-{lost['lifespan']}"
+                    f"法防-{lost['magic_defense']} 物防-{lost['physical_defense']}｜神识-{lost['mental_power']}"
                 )
             new_lv = player.get_level(self.config_manager)
             return (
@@ -234,7 +212,7 @@ class BreakthroughManager:
             True,
             (
                 f"{pill_note}💨 突破【{info['next_level']}】失败（本次成功率 {final_rate:.1%}）。\n"
-                f"灵力反震损失修为 {exp_loss:,}、{rname}大损，但对大道领悟更深——下次破境保底加成已升至 +{player.level_up_rate}%！"
+                f"灵力反震损失修为 {exp_loss:,}，但对大道领悟更深——下次破境保底加成已升至 +{player.level_up_rate}%！"
             ),
             False,
         )

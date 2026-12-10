@@ -28,7 +28,7 @@ from .managers.spirit_farm_manager import SpiritFarmManager
 from .webui import CultivationAdminAPI
 
 PLUGIN_NAME = "astrbot_plugin_cultivation"
-PLUGIN_VERSION = "1.3.0"
+PLUGIN_VERSION = "1.0.0"
 
 
 class CultivationPlugin(Star):
