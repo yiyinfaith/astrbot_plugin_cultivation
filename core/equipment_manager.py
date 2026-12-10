@@ -67,21 +67,23 @@ class EquipmentManager:
                 physical_damage=int(raw.get("physical_damage", atk_eff)),
                 magic_defense=int(raw.get("magic_defense", def_eff)),
                 physical_defense=int(raw.get("physical_defense", def_eff)),
-                mental_power=int(raw.get("mental_power", hp_eff // 2)),
+                mental_power=int(raw.get("mental_power", 0)),
+                spiritual_qi=int(raw.get("spiritual_qi", hp_eff)),
+                blood_qi=int(raw.get("blood_qi", hp_eff)),
             )
 
         if itype == "功法":
             rank_bonus = {
-                "凡品": (0.10, 12, 60),
-                "灵品": (0.20, 30, 150),
-                "珍品": (0.25, 45, 220),
-                "地品": (0.35, 70, 340),
-                "天品": (0.50, 130, 620),
-                "圣品": (0.65, 240, 1100),
-                "皇品": (0.75, 280, 1300),
-                "帝品": (1.00, 480, 2200),
+                "凡品": (0.05, 4, 45),
+                "灵品": (0.08, 12, 80),
+                "珍品": (0.10, 22, 110),
+                "地品": (0.15, 60, 300),
+                "天品": (0.18, 120, 500),
+                "圣品": (0.20, 250, 850),
+                "皇品": (0.25, 900, 3000),
+                "帝品": (0.30, 3100, 9800),
             }
-            exp_m, dmg_b, qi_b = rank_bonus.get(raw.get("rank", "凡品"), (0.12, 15, 60))
+            exp_m, dmg_b, qi_b = rank_bonus.get(raw.get("rank", "凡品"), (0.05, 4, 45))
             is_main = subtype == "main_technique" or any(k in item_name for k in ("经", "诀", "大法"))
             return Item(
                 item_id=str(raw.get("id", item_name)),

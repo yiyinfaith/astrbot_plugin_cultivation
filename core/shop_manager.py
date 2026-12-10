@@ -20,6 +20,14 @@ PAVILIONS = {
     "treasure_pavilion": "百宝阁",
 }
 
+# 每次货架刷新内单人限购数量：防止少数人清空全服库存
+PERSONAL_LIMITS = {"丹药": 3, "材料": 3}
+DEFAULT_PERSONAL_LIMIT = 1
+
+
+def personal_limit(category: str) -> int:
+    return PERSONAL_LIMITS.get(category, DEFAULT_PERSONAL_LIMIT)
+
 
 class ShopManager:
     def __init__(
@@ -39,12 +47,17 @@ class ShopManager:
     def _build_pool(self, shop_id: str) -> List[Dict[str, Any]]:
         if shop_id == "pill_pavilion":
             pool = []
+            legacy = [
+                it for it in self.config_manager.items_config.values()
+                if it.get("type") == "丹药" and it.get("name")
+            ]
             for p in (
                 *self.config_manager.pills_config,
                 *self.config_manager.exp_pills_config,
                 *self.config_manager.utility_pills_config,
+                *legacy,
             ):
-                if int(p.get("price", 0)) > 0:
+                if int(p.get("price", 0)) > 0 and int(p.get("shop_weight", 100)) > 0:
                     pool.append(
                         {
                             "name": p["name"],
@@ -52,7 +65,9 @@ class ShopManager:
                             "base_price": int(p["price"]),
                             "weight": max(1, int(p.get("shop_weight", 100))),
                             "category": "丹药",
-                            "description": p.get("description", ""),
+                            "description": self.pill_manager.describe_pill(
+                                self.config_manager.get_pill_by_name(p["name"]) or p
+                            ),
                         }
                     )
             return pool
@@ -189,6 +204,13 @@ class ShopManager:
             if stock < count:
                 return False, f"「{item_name}」库存不足（剩余 {stock}）。"
 
+            limit = personal_limit(str(target_entry.get("category", "")))
+            counter_key = f"shop_buy:{found_shop_id}:{item_name}"
+            bought = await self.db.get_daily_counter(user_id, counter_key, str(found_ts))
+            if bought + count > limit:
+                left = max(0, limit - bought)
+                return False, f"「{item_name}」本轮货架每人限购 {limit} 件，你已购 {bought} 件，还可购 {left} 件，待货架刷新后再来。"
+
             total_cost = int(target_entry["price"]) * count
             if player.gold < total_cost:
                 return False, f"灵石不足！购买 {item_name} x{count} 需要 {total_cost:,} 灵石（当前 {player.gold:,}）。"
@@ -205,6 +227,7 @@ class ShopManager:
 
             player.gold -= total_cost
             target_entry["stock"] = stock - count
+            await self.db.increment_daily_counter(user_id, counter_key, str(found_ts), count)
             await self.db.save_shop_data(found_shop_id, found_ts, found_items)
             await self.db.update_player(player)
 

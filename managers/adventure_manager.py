@@ -15,6 +15,9 @@ from ..data.database import DataBase
 from ..models import Player, UserStatus
 from ..utils.common import format_duration
 
+# 历练出发消耗主修资源比例（可在 adventure_config.json 的 durations.*.resource_cost 覆盖）
+RESOURCE_COST = {"short": 0.15, "medium": 0.25, "long": 0.40}
+
 
 class AdventureManager:
     def __init__(
@@ -95,7 +98,8 @@ class AdventureManager:
             mins = max(1, int(round(d["minutes"] * self.settings.adventure_duration_scale)))
             lines.append(
                 f"• {d['name']}（{mins}分钟）｜收益×{d['reward_mult']:.2f}｜"
-                f"奇遇+{int(d['encounter_bonus']*100)}%｜遇险+{int(d['danger_bonus']*100)}%"
+                f"奇遇+{int(d['encounter_bonus']*100)}%｜遇险+{int(d['danger_bonus']*100)}%｜"
+                f"耗{player.main_resource_name()}{float(d.get('resource_cost', RESOURCE_COST.get(key, 0.15))):.0%}"
             )
 
         lines.append("")
@@ -155,6 +159,19 @@ class AdventureManager:
             if not dur_cfg:
                 return False, f"无效行程档位「{dur_query}」，请填：短途 / 中途 / 长途。"
 
+            # 出发消耗主修资源（灵气/气血），行程越长消耗越多
+            cost_ratio = float(dur_cfg.get("resource_cost", RESOURCE_COST.get(dur_cfg.get("key", "short"), 0.15)))
+            res_cur, res_max = player.get_main_resource()
+            res_cost = int(res_max * cost_ratio)
+            rname = player.main_resource_name()
+            if res_cur < res_cost:
+                return (
+                    False,
+                    f"{rname}不足！【{dur_cfg['name']}】需消耗 {res_cost:,} {rname}（上限的 {cost_ratio:.0%}），"
+                    f"当前仅 {res_cur:,}。闭关满 30 分钟出关、服用回复丹或静候自然恢复后再出发。",
+                )
+            player.change_main_resource(-res_cost)
+
             actual_seconds = max(
                 10,
                 int(round(int(dur_cfg["minutes"]) * 60 * self.settings.adventure_duration_scale)),
@@ -181,7 +198,7 @@ class AdventureManager:
                 True,
                 (
                     f"🧭 已启程前往【{map_cfg['name']}】进行【{dur_cfg['name']}历练】！\n"
-                    f"预计耗时：{format_duration(actual_seconds)}\n"
+                    f"预计耗时：{format_duration(actual_seconds)}｜消耗{rname} {res_cost:,}\n"
                     f"本次概率：奇遇 {enc_p:.0%}（爆极品）｜遇险 {dan_p:.0%}（收益减半）\n"
                     f"时间到后发送「修仙历练结算」领取收获，中途撤退可发「修仙取消历练」。"
                 ),
@@ -295,8 +312,8 @@ class AdventureManager:
                         self.pill_manager.add_pill(player, rname, 1)
                         drops_text.append(f"🌟 极品【{rname}】x1（已入丹药背包）")
                     else:
-                        ok, _ = self.ring_manager.add_item(player, rname, 1)
-                        drops_text.append(f"🌟 极品【{rname}】x1" + ("" if ok else "（储物戒已满错失）"))
+                        self.ring_manager.add_item(player, rname, 1, force=True)
+                        drops_text.append(f"🌟 极品【{rname}】x1")
 
                 # 附加 1 件常规掉落
                 self._grant_normal_drop(player, map_cfg, drops_text)
@@ -333,6 +350,9 @@ class AdventureManager:
             player.experience += exp_gain
             player.gold += gold_gain
             player.state = "空闲"
+            life_used = 0
+            if self.cultivation_manager is not None:
+                life_used = self.cultivation_manager.consume_lifespan(player, base_minutes)
 
             await self.db.clear_user_cd(user_id)
             if self.settings.adventure_cooldown_minutes > 0:
@@ -347,6 +367,8 @@ class AdventureManager:
                 f"修为 +{exp_gain:,}（当前 {player.experience:,}）",
                 f"灵石 +{gold_gain:,}（当前 {player.gold:,}）",
             ]
+            if life_used:
+                lines.append(f"风霜岁月：寿元 -{life_used} 年（剩余 {player.lifespan:,} 年）")
             if drops_text:
                 lines.append("战利品：" + "、".join(drops_text))
             return True, "\n".join(lines)
@@ -364,5 +386,5 @@ class AdventureManager:
             self.pill_manager.add_pill(player, name, cnt)
             drops_text.append(f"{name} x{cnt}（已入丹药背包）")
         else:
-            ok, _ = self.ring_manager.add_item(player, name, cnt)
-            drops_text.append(f"{name} x{cnt}" + ("" if ok else "（储物戒已满）"))
+            self.ring_manager.add_item(player, name, cnt, force=True)
+            drops_text.append(f"{name} x{cnt}")

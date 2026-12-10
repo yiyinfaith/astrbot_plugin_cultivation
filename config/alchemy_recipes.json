@@ -3,7 +3,10 @@
     "id": 1,
     "name": "炼气丹",
     "level_required": 0,
-    "materials": {"青灵草": 2, "灵石": 40},
+    "materials": {
+      "青灵草": 2,
+      "灵石": 530
+    },
     "output_count": 2,
     "success_rate": 88
   },
@@ -11,7 +14,10 @@
     "id": 2,
     "name": "聚灵丹",
     "level_required": 0,
-    "materials": {"青灵草": 4, "灵石": 90},
+    "materials": {
+      "青灵草": 4,
+      "灵石": 790
+    },
     "output_count": 2,
     "success_rate": 85
   },
@@ -19,7 +25,10 @@
     "id": 3,
     "name": "培元丹",
     "level_required": 3,
-    "materials": {"赤血草": 2, "灵石": 150},
+    "materials": {
+      "赤血草": 2,
+      "灵石": 1300
+    },
     "output_count": 1,
     "success_rate": 82
   },
@@ -27,7 +36,10 @@
     "id": 4,
     "name": "玄灵丹",
     "level_required": 5,
-    "materials": {"寒玉莲": 2, "灵石": 320},
+    "materials": {
+      "寒玉莲": 2,
+      "灵石": 1200
+    },
     "output_count": 1,
     "success_rate": 82
   },
@@ -35,7 +47,10 @@
     "id": 5,
     "name": "紫府丹",
     "level_required": 10,
-    "materials": {"赤焰花": 2, "灵石": 650},
+    "materials": {
+      "赤焰花": 2,
+      "灵石": 3200
+    },
     "output_count": 1,
     "success_rate": 78
   },
@@ -43,7 +58,11 @@
     "id": 6,
     "name": "天元丹",
     "level_required": 13,
-    "materials": {"紫云参": 2, "赤焰花": 1, "灵石": 1800},
+    "materials": {
+      "紫云参": 2,
+      "赤焰花": 1,
+      "灵石": 7200
+    },
     "output_count": 1,
     "success_rate": 75
   },
@@ -51,7 +70,11 @@
     "id": 7,
     "name": "金阳丹",
     "level_required": 15,
-    "materials": {"九叶仙芝": 1, "紫云参": 1, "灵石": 3500},
+    "materials": {
+      "九叶仙芝": 1,
+      "紫云参": 1,
+      "灵石": 10000
+    },
     "output_count": 1,
     "success_rate": 72
   },
@@ -59,7 +82,10 @@
     "id": 8,
     "name": "太乙丹",
     "level_required": 16,
-    "materials": {"九叶仙芝": 3, "灵石": 6800},
+    "materials": {
+      "九叶仙芝": 3,
+      "灵石": 16000
+    },
     "output_count": 1,
     "success_rate": 70
   },
@@ -67,7 +93,11 @@
     "id": 9,
     "name": "筑基丹",
     "level_required": 8,
-    "materials": {"千年青灵草": 2, "寒玉莲": 3, "灵石": 1500},
+    "materials": {
+      "千年青灵草": 2,
+      "寒玉莲": 3,
+      "灵石": 2500
+    },
     "output_count": 1,
     "success_rate": 75
   },
@@ -75,7 +105,11 @@
     "id": 10,
     "name": "结丹丹",
     "level_required": 11,
-    "materials": {"玄冰玉莲": 2, "紫云参": 3, "灵石": 4500},
+    "materials": {
+      "玄冰玉莲": 2,
+      "紫云参": 3,
+      "灵石": 7500
+    },
     "output_count": 1,
     "success_rate": 70
   },
@@ -83,8 +117,234 @@
     "id": 11,
     "name": "凝婴丹",
     "level_required": 14,
-    "materials": {"紫玉龙参": 2, "九叶仙芝": 3, "灵石": 15000},
+    "materials": {
+      "紫玉龙参": 2,
+      "九叶仙芝": 3,
+      "灵石": 25000
+    },
     "output_count": 1,
     "success_rate": 65
+  },
+  {
+    "id": 12,
+    "name": "修炼加速丹",
+    "level_required": 0,
+    "materials": {
+      "百年灵草": 1,
+      "青灵草": 2,
+      "灵石": 160
+    },
+    "output_count": 2,
+    "success_rate": 85
+  },
+  {
+    "id": 13,
+    "name": "铁骨丹",
+    "level_required": 0,
+    "materials": {
+      "精铁": 2,
+      "赤血草": 1,
+      "灵石": 100
+    },
+    "output_count": 1,
+    "success_rate": 80
+  },
+  {
+    "id": 14,
+    "name": "回灵丹",
+    "level_required": 3,
+    "materials": {
+      "百年灵草": 2,
+      "寒玉莲": 1,
+      "灵石": 240
+    },
+    "output_count": 2,
+    "success_rate": 85
+  },
+  {
+    "id": 15,
+    "name": "回血丹",
+    "level_required": 3,
+    "materials": {
+      "百年灵草": 2,
+      "赤血草": 2,
+      "灵石": 240
+    },
+    "output_count": 2,
+    "success_rate": 85
+  },
+  {
+    "id": 16,
+    "name": "狂暴丹",
+    "level_required": 3,
+    "materials": {
+      "赤炎石": 1,
+      "赤血草": 2,
+      "灵石": 160
+    },
+    "output_count": 1,
+    "success_rate": 80
+  },
+  {
+    "id": 17,
+    "name": "灵气加速丹",
+    "level_required": 3,
+    "materials": {
+      "紫金沙": 1,
+      "寒玉莲": 1,
+      "灵石": 200
+    },
+    "output_count": 1,
+    "success_rate": 80
+  },
+  {
+    "id": 18,
+    "name": "养神丹",
+    "level_required": 3,
+    "materials": {
+      "千年人参": 1,
+      "寒玉莲": 2,
+      "灵石": 360
+    },
+    "output_count": 1,
+    "success_rate": 78
+  },
+  {
+    "id": 19,
+    "name": "定魂丹",
+    "level_required": 3,
+    "materials": {
+      "幽魂草": 1,
+      "寒玉莲": 2,
+      "灵石": 600
+    },
+    "output_count": 1,
+    "success_rate": 80
+  },
+  {
+    "id": 20,
+    "name": "闪电丹",
+    "level_required": 10,
+    "materials": {
+      "精密齿轮": 1,
+      "赤焰花": 1,
+      "灵石": 800
+    },
+    "output_count": 2,
+    "success_rate": 78
+  },
+  {
+    "id": 21,
+    "name": "玄元加速丹",
+    "level_required": 10,
+    "materials": {
+      "魔核碎片": 2,
+      "赤焰花": 1,
+      "灵石": 600
+    },
+    "output_count": 1,
+    "success_rate": 76
+  },
+  {
+    "id": 22,
+    "name": "狂暴丹·改",
+    "level_required": 10,
+    "materials": {
+      "魔核碎片": 1,
+      "赤炎石": 2,
+      "灵石": 480
+    },
+    "output_count": 1,
+    "success_rate": 76
+  },
+  {
+    "id": 23,
+    "name": "玄武护体丹",
+    "level_required": 10,
+    "materials": {
+      "玄冰之核": 1,
+      "精铁": 3,
+      "灵石": 400
+    },
+    "output_count": 1,
+    "success_rate": 76
+  },
+  {
+    "id": 24,
+    "name": "天罡结界丹",
+    "level_required": 10,
+    "materials": {
+      "月光粉尘": 1,
+      "紫金沙": 2,
+      "灵石": 400
+    },
+    "output_count": 1,
+    "success_rate": 76
+  },
+  {
+    "id": 25,
+    "name": "天道加速丹",
+    "level_required": 13,
+    "materials": {
+      "星辉晶砂": 2,
+      "紫云参": 1,
+      "灵石": 2000
+    },
+    "output_count": 1,
+    "success_rate": 74
+  },
+  {
+    "id": 26,
+    "name": "混元加速丹",
+    "level_required": 16,
+    "materials": {
+      "龙骨髓": 1,
+      "九叶仙芝": 1,
+      "星辉晶砂": 1,
+      "灵石": 6000
+    },
+    "output_count": 1,
+    "success_rate": 72
+  },
+  {
+    "id": 27,
+    "name": "回生丹",
+    "level_required": 16,
+    "materials": {
+      "忘川花": 2,
+      "亡者之息": 2,
+      "紫玉龙参": 1,
+      "灵石": 24000
+    },
+    "output_count": 1,
+    "success_rate": 60
+  },
+  {
+    "id": 28,
+    "name": "化神丹",
+    "level_required": 18,
+    "materials": {
+      "龙骨髓": 2,
+      "亡者之息": 2,
+      "九叶仙芝": 4,
+      "混元仙芝": 1,
+      "灵石": 90000
+    },
+    "output_count": 1,
+    "success_rate": 62
+  },
+  {
+    "id": 29,
+    "name": "炼虚丹",
+    "level_required": 21,
+    "materials": {
+      "龙骨髓": 3,
+      "星辉晶砂": 3,
+      "忘川花": 2,
+      "混元仙芝": 2,
+      "灵石": 330000
+    },
+    "output_count": 1,
+    "success_rate": 58
   }
 ]

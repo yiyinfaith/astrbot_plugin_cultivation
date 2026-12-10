@@ -40,6 +40,7 @@ class PlayerHandlers:
             "• 修仙闭关 / 修仙出关 — 挂机吐纳修炼",
             "• 修仙突破信息 / 修仙突破 [破境丹] — 查看并尝试破境",
             "• 修仙改名 <新道号> / 修仙重开 — 修改道号或弃道重开",
+            "• 修仙飞升 — 圆满后转世重修，保留物品并获永久全属性加成",
             "",
             "【历练系统】",
             "• 修仙历练 [地图] [短途|中途|长途] — 查看地图或启程历练",
@@ -66,6 +67,7 @@ class PlayerHandlers:
             "",
             "【社交与排行】",
             "• 修仙切磋 @道友 / 修仙决斗 @道友",
+            "• 修仙施毒 @道友 <毒丹> — 对群友施放虚弱丹等毒丹",
             "• 修仙双修 @道友 / 修仙接受双修 / 修仙拒绝双修",
             "• 修仙排行 [境界|战力|灵石|偷菜]",
         ]
@@ -84,10 +86,12 @@ class PlayerHandlers:
             else:
                 player = self.p.cultivation_mgr.create_new_player(uid, sender_name, ctype)
                 await self.p.db.create_player(player, initial_plots=self.p.farm_mgr.initial_plots)
+                # 注册即开始计算重开冷却，杜绝「注册→立刻重开」刷灵根
+                await self.p.db.set_system_config(f"rebirth_last_{uid}", str(int(time.time())))
                 speed = self.p.cultivation_mgr.get_root_speed(player.spiritual_root)
                 reply = (
                     f"✨ 恭喜【{player.user_name}】正式踏入仙途！\n"
-                    f"路线：{player.cultivation_type}｜灵根：{player.spiritual_root}（修炼倍率 {speed:.1f}x）\n"
+                    f"路线：{player.cultivation_type}｜灵根：{player.spiritual_root}（修炼倍率 {speed:.2f}x）\n"
                     f"境界：{player.get_level(self.p.config_manager)}｜初始灵石：{player.gold:,}\n"
                     f"🎁 随身药园（须弥灵戒）已开启：自带 {self.p.farm_mgr.initial_plots} 块凡土与 青灵草种 x2！\n"
                     f"发送「修仙帮助」查看全部玩法，或直接「修仙种植 青灵草种」「修仙闭关」。"
@@ -129,11 +133,27 @@ class PlayerHandlers:
             buffs.append("定魂护盾")
         if player.level_up_rate > 0:
             buffs.append(f"破境保底+{player.level_up_rate}%")
+        now_ts = int(time.time())
+        for eff in player.get_active_pill_effects():
+            left = int(eff.get("expires_at", 0)) - now_ts
+            if left > 0:
+                buffs.append(f"{eff.get('name', '丹药')}（{format_duration(left)}）")
+        gains = player.get_permanent_pill_gains()
+        if float(gains.get("_limit_bonus", 0) or 0) > 0:
+            buffs.append(f"潜能+{float(gains['_limit_bonus']):.0%}")
+        if float(gains.get("_death_protect", 1.0) or 1.0) < 1.0:
+            buffs.append(f"跌境概率×{float(gains['_death_protect']):.0%}")
+        life_text = f"{player.lifespan:,} 年"
+        if self.p.cultivation_mgr.lifespan_exhausted(player):
+            life_text = "0 年（寿元耗尽：修炼减半、破境 -10%）"
+        level_text = player.get_level(self.p.config_manager)
+        if int(player.ascension or 0) > 0:
+            level_text = f"{player.ascension}转·{level_text}"
 
         lines = [
             f"📜 【修士玉简 · {player.user_name}】",
-            f"境界：{player.get_level(self.p.config_manager)}（{player.cultivation_type}）",
-            f"灵根：{player.spiritual_root}（{speed:.1f}x）｜寿元：{player.lifespan} 年",
+            f"境界：{level_text}（{player.cultivation_type}）",
+            f"灵根：{player.spiritual_root}（{speed:.2f}x）｜寿元：{life_text}",
             f"状态：{status_text}",
             f"修为：{exp_line}",
             f"灵石：{player.gold:,}｜综合战力：{power:,}",
@@ -155,16 +175,18 @@ class PlayerHandlers:
             elif player.last_check_in_date == today:
                 reply = "你今天已经签到领过俸禄啦，明日再来吧！"
             else:
-                gold_gain = random.randint(
+                cm = self.p.cultivation_mgr
+                base_gold = random.randint(
                     self.p.settings.check_in_gold_min,
                     self.p.settings.check_in_gold_max,
                 )
-                exp_gain = 250 + player.level_index * 120
+                # 签到奖励随境界成长：灵石按当阶收入比例放大，修为折算为 60 分钟闭关
+                gold_gain = int(base_gold * cm.gold_per_minute(player.level_index) / max(1.0, cm.gold_per_minute(0)))
+                exp_gain = cm.exp_for_minutes(player.level_index, 60, player.cultivation_type)
                 player.gold += gold_gain
                 player.experience += exp_gain
                 player.last_check_in_date = today
-                player.spiritual_qi = player.max_spiritual_qi
-                player.blood_qi = player.max_blood_qi
+                player.restore_all_resources()
                 await self.p.db.update_player(player)
                 reply = (
                     f"📅 【仙途签到成功】\n"
@@ -251,19 +273,25 @@ class PlayerHandlers:
                     player.experience += gained
                     player.state = "空闲"
                     player.cultivation_start_time = 0
-                    player.spiritual_qi = player.max_spiritual_qi
-                    player.blood_qi = player.max_blood_qi
+                    life_used = self.p.cultivation_mgr.consume_lifespan(player, eff_min)
+                    restored = eff_min >= 30
+                    if restored:
+                        player.restore_all_resources()
                     await self.p.db.clear_user_cd(uid)
                     await self.p.db.update_player(player)
 
                     if eff_min <= 0:
                         reply = f"你刚闭关 {format_duration(elapsed_sec)}（不足 1 分钟）便起身出关，未获修为。"
                     else:
+                        life_note = f"寿元 -{life_used} 年（剩余 {player.lifespan:,} 年）" if life_used else f"寿元剩余 {player.lifespan:,} 年"
+                        if self.p.cultivation_mgr.lifespan_exhausted(player):
+                            life_note += "\n⚠️ 寿元已尽！修炼收益减半、破境成功率 -10%，请服用增寿/回春类丹药续命。"
+                        res_note = "灵气与气血已恢复充盈" if restored else "闭关不足 30 分钟，灵气气血未能回满"
                         reply = (
                             f"🌅 【出关圆满】\n"
                             f"本次闭关 {format_duration(elapsed_sec)}（有效计息 {eff_min} 分钟）\n"
                             f"获得修为 +{gained:,}｜当前修为：{player.experience:,}\n"
-                            f"（灵气与气血已恢复充盈）"
+                            f"{life_note}\n（{res_note}）"
                         )
         yield event.plain_result(reply)
 
@@ -319,7 +347,12 @@ class PlayerHandlers:
             return
         info = self.p.breakthrough_mgr.get_breakthrough_info(player)
         if info.get("maxed"):
-            yield event.plain_result(f"你已登临【{info['current_level']}】绝巅，举世无双！")
+            need = self.p.cultivation_mgr.ascension_exp_required(player.cultivation_type)
+            yield event.plain_result(
+                f"你已登临【{info['current_level']}】绝巅，举世无双！\n"
+                f"飞升进度：{player.experience:,} / {need:,} 修为"
+                + ("，可发送「修仙飞升」转世重修！" if player.experience >= need else "，继续闭关积累修为即可飞升。")
+            )
             return
 
         status = "✅ 修为已满，可立即破境" if info["can_break"] else f"❌ 还差 {info['required_exp'] - info['current_exp']:,} 修为"
@@ -327,7 +360,12 @@ class PlayerHandlers:
             f"⚡ 【破境玉简 · {player.user_name}】",
             f"当前境界：{info['current_level']} → 下一境界：{info['next_level']}",
             f"修为进度：{info['current_exp']:,} / {info['required_exp']:,}（{status}）",
-            f"当前成功率：{info['total_rate']:.1%}（基础 {info['base_rate']:.0%} + 灵草/悟道保底 {info['herb_bonus']:.0%} + 临时丹药 {info['temp_bonus']:+.0%}）",
+            f"当前成功率：{info['total_rate']:.1%}（基础 {info['base_rate']:.0%} + 灵草/悟道保底 {info['herb_bonus']:.0%}"
+            f"（上限 {info['pity_cap']}%） + 临时丹药 {info['temp_bonus']:+.0%}"
+            + (f" - 寿元耗尽 {info['exhausted_penalty']:.0%}" if info["exhausted_penalty"] else "")
+            + "）",
+            f"{info['resource_name']}：{info['resource_ratio']:.0%}（破境需 ≥50%，失败损耗 40%）"
+            + ("" if info["resource_ok"] else " ❌ 不足"),
         ]
         if info["matching_pills"]:
             lines.append("背包可用破境丹：" + "、".join(info["matching_pills"]))
@@ -354,3 +392,56 @@ class PlayerHandlers:
                     if ok:
                         await self.p.db.update_player(player)
         yield event.plain_result(msg)
+
+    async def handle_ascend(self, event):
+        """飞升转世：圆满且修为达标后境界归零重修，保留物品与灵石，获得永久全属性加成。"""
+        from ..models import ASCENSION_ATTR_BONUS, ASCENSION_BONUS_CAP
+
+        uid = str(event.get_sender_id())
+        args = get_command_args(event)
+        confirm = bool(args and args[0] == "确认")
+        async with self.p.db.transaction():
+            player = await self.p.db.get_player(uid)
+            if not player:
+                reply = "请先发送「修仙注册」踏入仙途。"
+            else:
+                cm = self.p.cultivation_mgr
+                levels = self.p.config_manager.get_level_data(player.cultivation_type)
+                need = cm.ascension_exp_required(player.cultivation_type)
+                cd = await self.p.db.get_user_cd(uid)
+                nxt_turn = int(player.ascension or 0) + 1
+                bonus = ASCENSION_ATTR_BONUS * min(ASCENSION_BONUS_CAP, nxt_turn)
+                if player.level_index < len(levels) - 1:
+                    top = levels[-1].get("level_name", "巅峰")
+                    reply = f"飞升需先修至【{top}】并圆满修为（{need:,}），道友还需继续努力。"
+                elif player.experience < need:
+                    reply = f"修为尚未圆满！飞升需要 {need:,} 修为，当前 {player.experience:,}，还差 {need - player.experience:,}。"
+                elif cd.type != UserStatus.IDLE:
+                    reply = f"当前处于【{UserStatus.get_name(cd.type)}】，请先回归空闲状态再飞升。"
+                elif not confirm:
+                    reply = (
+                        f"🌌 【飞升须知】第 {nxt_turn} 转\n"
+                        f"• 境界、修为、基础属性归零，以凡胎重修（灵根、路线不变）\n"
+                        f"• 灵石、储物戒、丹药、药园全部保留；身上装备卸入储物戒\n"
+                        f"• 永久全属性 +{bonus:.0%}（每转 +{ASCENSION_ATTR_BONUS:.0%}，最多 {ASCENSION_BONUS_CAP} 转）\n"
+                        f"• 洗髓/易筋潜能与破劫丹效果保留，永久属性丹可重新服用\n"
+                        f"确认请发送「修仙飞升 确认」"
+                    )
+                else:
+                    for slot in ("weapon", "armor", "main_technique"):
+                        name = getattr(player, slot)
+                        if name:
+                            self.p.ring_mgr.add_item(player, name, 1, force=True)
+                            setattr(player, slot, "")
+                    for tech in player.get_techniques_list():
+                        self.p.ring_mgr.add_item(player, tech, 1, force=True)
+                    player.set_techniques_list([])
+                    player.set_active_pill_effects([])
+                    cm.reset_for_ascension(player)
+                    await self.p.db.update_player(player)
+                    reply = (
+                        f"🌌 【白日飞升】{player.user_name} 破碎虚空，开启第 {player.ascension} 转仙途！\n"
+                        f"境界归于{player.get_level(self.p.config_manager)}，永久全属性 +{bonus:.0%}，寿元 {player.lifespan:,} 年。\n"
+                        f"装备已卸入储物戒，待境界恢复后可重新穿戴。"
+                    )
+        yield event.plain_result(reply)

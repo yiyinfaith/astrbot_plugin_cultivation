@@ -19,13 +19,13 @@
       "check_in_gold_min": {
         "description": "签到最少灵石",
         "type": "int",
-        "hint": "每日签到随机灵石奖励的下限。",
+        "hint": "炼气期每日签到随机灵石的下限，境界越高按当阶收入等比放大。",
         "default": 100
       },
       "check_in_gold_max": {
         "description": "签到最多灵石",
         "type": "int",
-        "hint": "每日签到随机灵石奖励的上限。",
+        "hint": "炼气期每日签到随机灵石的上限，境界越高按当阶收入等比放大。",
         "default": 500
       },
       "breakthrough_death_min": {
@@ -139,6 +139,12 @@
         "hint": "每天最多尝试偷取群友灵田多少次。",
         "default": 8
       },
+      "daily_pest_reward_limit": {
+        "description": "每日帮除虫得奖上限",
+        "type": "int",
+        "hint": "每天帮群友除虫最多可领取多少次修为和灵石答谢，超出后仍可除虫但无奖励。",
+        "default": 10
+      },
       "steal_fail_rate": {
         "description": "偷菜被抓概率",
         "type": "float",
@@ -155,13 +161,13 @@
       "weight_pseudo": {
         "description": "伪灵根权重",
         "type": "int",
-        "hint": "修炼倍率 0.5x 的伪灵根抽取权重。",
+        "hint": "修炼倍率 0.7x 的伪灵根抽取权重。",
         "default": 2
       },
       "weight_four": {
         "description": "四灵根权重",
         "type": "int",
-        "hint": "修炼倍率 0.7x 的四灵根抽取权重。",
+        "hint": "修炼倍率 0.8x 的四灵根抽取权重。",
         "default": 12
       },
       "weight_three": {
@@ -173,31 +179,31 @@
       "weight_double": {
         "description": "双灵根权重",
         "type": "int",
-        "hint": "修炼倍率 1.1x 的双灵根抽取权重。",
+        "hint": "修炼倍率 1.0x 的双灵根抽取权重。",
         "default": 100
       },
       "weight_single": {
         "description": "单灵根权重",
         "type": "int",
-        "hint": "修炼倍率 1.3x 的五行单灵根抽取权重。",
+        "hint": "修炼倍率 1.1x 的五行单灵根抽取权重。",
         "default": 180
       },
       "weight_variant": {
         "description": "变异灵根权重",
         "type": "int",
-        "hint": "修炼倍率 1.5x 的风/雷/冰变异灵根权重。",
+        "hint": "修炼倍率 1.2x 的风/雷/冰变异灵根权重。",
         "default": 25
       },
       "weight_heaven": {
         "description": "天灵根权重",
         "type": "int",
-        "hint": "修炼倍率 1.8x 的天灵根权重。",
+        "hint": "修炼倍率 1.35x 的天灵根权重。",
         "default": 8
       },
       "weight_legend": {
         "description": "混沌/传说灵根权重",
         "type": "int",
-        "hint": "修炼倍率 2.0x~2.5x 的极品灵根与先天道体总权重。",
+        "hint": "修炼倍率 1.5x~1.6x 的极品灵根与先天道体总权重。",
         "default": 4
       }
     }

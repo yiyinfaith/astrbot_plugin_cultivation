@@ -426,7 +426,7 @@ function renderPlayers() {
               <tr>
                 <td><strong>${esc(u.user_name)}</strong><span class="cell-sub code">${esc(u.user_id)}</span></td>
                 <td>${esc(u.cultivation_type)}<span class="cell-sub">${esc(u.spiritual_root)}</span></td>
-                <td><span class="badge">${esc(u.level_name)}</span></td>
+                <td><span class="badge">${u.ascension ? esc(u.ascension + '转·') : ''}${esc(u.level_name)}</span></td>
                 <td><span class="badge ${u.state === '空闲' ? 'off' : 'good'}">${esc(u.state)}</span></td>
                 <td class="num">${fmtNum(u.experience)}</td>
                 <td class="num">${fmtNum(u.gold)}</td>
@@ -1148,7 +1148,8 @@ async function openEditPlayerDialog(userId) {
         <div class="field"><label>道号</label><input name="user_name" value="${esc(p.user_name)}" required /></div>
         <div class="field"><label>境界</label><select name="level_index">${levels.map(l => `<option value="${l.index}"${l.index === p.level_index ? ' selected' : ''}>${l.index}. ${esc(l.name)}</option>`).join('')}</select></div>
         <div class="field"><label>灵根</label><select name="spiritual_root">${roots.map(r => `<option value="${esc(r)}"${r === p.spiritual_root ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select></div>
-        <div class="field"><label>寿元</label><input type="number" name="lifespan" value="${p.lifespan}" min="1" /></div>
+        <div class="field"><label>寿元</label><input type="number" name="lifespan" value="${p.lifespan}" min="0" /></div>
+        <div class="field"><label>飞升转数</label><input type="number" name="ascension" value="${p.ascension || 0}" min="0" max="99" /></div>
         <div class="field"><label>修为</label><input type="number" name="experience" value="${p.experience}" min="0" /></div>
         <div class="field"><label>灵石</label><input type="number" name="gold" value="${p.gold}" min="0" /></div>
         <div class="field"><label>破境保底加成 (0~45%)</label><input type="number" name="level_up_rate" value="${p.level_up_rate}" min="0" max="45" /></div>
@@ -1162,6 +1163,7 @@ async function openEditPlayerDialog(userId) {
         level_index: Number(fd.get('level_index')),
         spiritual_root: fd.get('spiritual_root'),
         lifespan: Number(fd.get('lifespan')),
+        ascension: Number(fd.get('ascension')),
         experience: Number(fd.get('experience')),
         gold: Number(fd.get('gold')),
         level_up_rate: Number(fd.get('level_up_rate')),

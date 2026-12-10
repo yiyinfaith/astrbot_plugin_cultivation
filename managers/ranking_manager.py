@@ -50,12 +50,15 @@ class RankingManager:
             eq = self.equipment_manager.get_equipped_items(p)
             mults = self.pill_manager.get_active_multipliers(p)
             power = p.get_combat_power(eq, mults)
+            asc = int(p.ascension or 0)
+            lv_name = p.get_level(self.config_manager)
             enriched.append(
                 {
                     "user_id": p.user_id,
                     "user_name": p.user_name,
                     "level_index": p.level_index,
-                    "level_name": p.get_level(self.config_manager),
+                    "ascension": asc,
+                    "level_name": f"{asc}转·{lv_name}" if asc > 0 else lv_name,
                     "cultivation_type": p.cultivation_type,
                     "experience": p.experience,
                     "gold": p.gold,
@@ -64,11 +67,11 @@ class RankingManager:
             )
 
         if k in ("战力", "战斗", "power"):
-            enriched.sort(key=lambda x: (x["power"], x["level_index"]), reverse=True)
+            enriched.sort(key=lambda x: (x["power"], x["ascension"], x["level_index"]), reverse=True)
         elif k in ("灵石", "财富", "gold"):
-            enriched.sort(key=lambda x: (x["gold"], x["level_index"]), reverse=True)
+            enriched.sort(key=lambda x: (x["gold"], x["ascension"], x["level_index"]), reverse=True)
         else:
-            enriched.sort(key=lambda x: (x["level_index"], x["experience"]), reverse=True)
+            enriched.sort(key=lambda x: (x["ascension"], x["level_index"], x["experience"]), reverse=True)
 
         for idx, item in enumerate(enriched[:limit]):
             item["rank"] = idx + 1

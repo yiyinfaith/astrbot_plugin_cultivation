@@ -1,0 +1,280 @@
+"""v1.3.0 数值与机制重做的回归测试：跌境扣属性、破境丹封顶、增益不叠加、服用上限、飞升、寿元、限购与社交保护。"""
+
+from __future__ import annotations
+
+import re
+import sys
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from astrbot_stub import FakeEvent, load_plugin, run_cmd
+
+
+class V130BalanceTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        import tempfile
+
+        self._tmp = tempfile.TemporaryDirectory()
+        self.plugin, self.ctx = await load_plugin(
+            Path(self._tmp.name),
+            config={
+                "cultivation": {"initial_gold": 5000, "base_exp_per_minute": 100},
+                "adventure": {"duration_scale": 0.01, "cooldown_minutes": 0},
+                "farm": {"daily_pest_reward_limit": 1, "steal_fail_rate": 0.0},
+            },
+        )
+        self.cm = self.plugin.config_manager
+
+    async def asyncTearDown(self):
+        await self.plugin.terminate()
+        self._tmp.cleanup()
+
+    async def _new(self, uid: str, name: str = "测试修士", ctype: str = "灵修"):
+        await run_cmd(self.plugin.cmd_register(FakeEvent(uid, f"修仙注册 {ctype}", name)))
+        return await self.plugin.db.get_player(uid)
+
+    async def test_fall_back_reverts_breakthrough_attributes(self):
+        from astrbot_plugin_cultivation.core.breakthrough_manager import level_gains
+
+        p = await self._new("f1")
+        p.level_index = 10
+        p.experience = 10**9
+        p.max_spiritual_qi = p.spiritual_qi = 5000
+        p.max_blood_qi = p.blood_qi = 3000
+        before = {k: getattr(p, k) for k in ("magic_damage", "physical_damage", "mental_power", "max_spiritual_qi", "lifespan")}
+        lost = level_gains(self.cm.get_level_data("灵修")[10], "灵修")
+        # 第一次 random() 判定突破失败，第二次判定触发跌境
+        with patch("random.random", side_effect=[0.999, 0.0]), patch("random.uniform", return_value=0.5):
+            ok, msg, fell = self.plugin.breakthrough_mgr.attempt_breakthrough(p)
+        self.assertTrue(ok)
+        self.assertTrue(fell, msg)
+        self.assertEqual(p.level_index, 9)
+        self.assertEqual(p.magic_damage, max(1, before["magic_damage"] - lost["magic_damage"]))
+        self.assertEqual(p.mental_power, max(1, before["mental_power"] - lost["mental_power"]))
+        self.assertEqual(p.max_spiritual_qi, before["max_spiritual_qi"] - lost["max_spiritual_qi"])
+        self.assertEqual(p.lifespan, before["lifespan"] - lost["lifespan"])
+        self.assertIn("道基受损", msg)
+
+    async def test_breakthrough_requires_resource_and_pill_never_lowers_rate(self):
+        p = await self._new("b1")
+        levels = self.cm.get_level_data("灵修")
+        # 取一颗封顶较低的破境丹，并用临时增益把不服丹成功率推到封顶之上
+        target = min(self.cm.pills_config, key=lambda x: float(x.get("max_success_rate", 1.0)))
+        tlv = int(target["target_level_index"])
+        p.level_index = tlv - 1
+        p.experience = int(levels[tlv]["exp_needed"]) + 1
+        p.level_up_rate = 45
+        self.plugin.pill_mgr._add_temp_effect(p, "测试气运", "breakthrough_bonus", 0.6, 60)
+        info = self.plugin.breakthrough_mgr.get_breakthrough_info(p)
+        self.assertGreater(info["total_rate"], float(target["max_success_rate"]))
+        # 主修资源不足 50% 时拒绝突破
+        p.spiritual_qi = 0
+        ok_low, msg_low, _ = self.plugin.breakthrough_mgr.attempt_breakthrough(p)
+        self.assertFalse(ok_low)
+        self.assertIn("不足", msg_low)
+        p.spiritual_qi = p.max_spiritual_qi
+        self.plugin.pill_mgr.add_pill(p, target["name"], 1)
+        with patch("random.random", return_value=0.0):
+            ok, msg, _ = self.plugin.breakthrough_mgr.attempt_breakthrough(p, target["name"])
+        self.assertTrue(ok, msg)
+        rate = float(re.search(r"本次成功率：([\d.]+)%", msg).group(1)) / 100
+        self.assertGreaterEqual(rate + 1e-9, round(info["total_rate"], 3))
+
+    async def test_pity_cap_shrinks_after_huashen(self):
+        from astrbot_plugin_cultivation.core.breakthrough_manager import pity_cap
+
+        self.assertEqual(pity_cap(10), 45)
+        self.assertEqual(pity_cap(19), 45)
+        self.assertLess(pity_cap(30), 45)
+        self.assertGreaterEqual(pity_cap(35), 25)
+
+    async def test_temp_buffs_refresh_and_take_strongest(self):
+        p = await self._new("s1")
+        p.level_index = 20
+        pm = self.plugin.pill_mgr
+        for name in ("修炼加速丹", "修炼加速丹", "灵气加速丹", "混元加速丹"):
+            pm.add_pill(p, name, 1)
+        pm.use_pill(p, "修炼加速丹", 1)
+        pm.use_pill(p, "修炼加速丹", 1)
+        self.assertEqual(len([e for e in p.get_active_pill_effects() if e["name"] == "修炼加速丹"]), 1)
+        self.assertAlmostEqual(pm.get_active_multipliers(p)["exp"], 1.5)
+        pm.use_pill(p, "灵气加速丹", 1)
+        self.assertAlmostEqual(pm.get_active_multipliers(p)["exp"], 1.5)
+        pm.use_pill(p, "混元加速丹", 1)
+        self.assertAlmostEqual(pm.get_active_multipliers(p)["exp"], 2.0)
+        # 所有修炼加速效果都必须限时
+        for pill in self.cm.utility_pills_config:
+            if pill.get("subtype") == "cultivation_boost":
+                self.assertGreater(int(pill.get("duration_minutes", 0)), 0, pill["name"])
+        # 闭关重叠倍率按分段取最强，不连乘
+        now = int(time.time())
+        mult = pm.get_cultivation_overlap_multiplier(p, now, now + 3600)
+        self.assertLessEqual(mult, 2.0 + 1e-6)
+
+    async def test_permanent_pill_dose_limit_decay_and_reset(self):
+        p = await self._new("d1")
+        p.level_index = 12
+        pm = self.plugin.pill_mgr
+        pm.add_pill(p, "小力量丹", 6)
+        start = p.physical_damage
+        gains = []
+        for _ in range(5):
+            before = p.physical_damage
+            ok, msg = pm.use_pill(p, "小力量丹", 1)
+            self.assertTrue(ok, msg)
+            gains.append(p.physical_damage - before)
+        self.assertEqual(gains, sorted(gains, reverse=True))
+        self.assertGreater(gains[0], gains[-1])
+        ok6, msg6 = pm.use_pill(p, "小力量丹", 1)
+        self.assertFalse(ok6)
+        self.assertIn("换血丹", msg6)
+        pm.add_pill(p, "换血丹", 1)
+        ok_r, _ = pm.use_pill(p, "换血丹", 1)
+        self.assertTrue(ok_r)
+        self.assertEqual(p.physical_damage, start)
+        ok7, _ = pm.use_pill(p, "小力量丹", 1)
+        self.assertTrue(ok7)
+
+    async def test_special_and_legacy_pills_take_effect(self):
+        p = await self._new("l1")
+        p.level_index = 35
+        pm = self.plugin.pill_mgr
+        pm.add_pill(p, "洗髓丹", 2)
+        pm.add_pill(p, "破劫丹", 1)
+        attrs_before = p.get_total_attributes([])
+        self.assertTrue(pm.use_pill(p, "洗髓丹", 1)[0])
+        attrs_after = p.get_total_attributes([])
+        self.assertGreater(attrs_after["magic_damage"], attrs_before["magic_damage"])
+        self.assertTrue(pm.use_pill(p, "破劫丹", 1)[0])
+        self.assertAlmostEqual(p.get_permanent_pill_gains()["_death_protect"], 0.5)
+        # 旧丹药：修为、主修上限真实生效
+        exp0 = p.experience
+        pm.add_pill(p, "一品培元丹", 1)
+        self.assertTrue(pm.use_pill(p, "一品培元丹", 1)[0])
+        self.assertGreater(p.experience, exp0)
+        max0 = p.max_spiritual_qi
+        pm.add_pill(p, "三品回元丹", 1)
+        self.assertTrue(pm.use_pill(p, "三品回元丹", 1)[0])
+        self.assertGreater(p.max_spiritual_qi, max0)
+
+    async def test_lifespan_consumed_and_exhaustion_halves_exp(self):
+        p = await self._new("ls1")
+        cm = self.plugin.cultivation_mgr
+        p.cultivation_start_time = int(time.time()) - 3 * 3600
+        _, full, _ = cm.calculate_cultivation_exp(p)
+        p.lifespan = 0
+        _, half, _ = cm.calculate_cultivation_exp(p)
+        self.assertAlmostEqual(half / full, 0.5, delta=0.02)
+        p.lifespan = 100
+        used = cm.consume_lifespan(p, 180)
+        self.assertEqual(used, 3)
+        self.assertEqual(p.lifespan, 97)
+        # 透支丹寿元不足时拒绝服用
+        p.level_index = 16
+        p.lifespan = 10
+        self.plugin.pill_mgr.add_pill(p, "透支丹", 1)
+        ok, msg = self.plugin.pill_mgr.use_pill(p, "透支丹", 1)
+        self.assertFalse(ok)
+        self.assertIn("寿元", msg)
+
+    async def test_ascension_resets_and_keeps_items(self):
+        p = await self._new("a1")
+        levels = self.cm.get_level_data("灵修")
+        p.level_index = len(levels) - 1
+        p.experience = self.plugin.cultivation_mgr.ascension_exp_required("灵修")
+        p.weapon = "青锋剑"
+        gold = p.gold
+        await self.plugin.db.update_player(p)
+        r0 = await run_cmd(self.plugin.cmd_ascend(FakeEvent("a1", "修仙飞升")))
+        self.assertIn("飞升须知", r0[0])
+        r1 = await run_cmd(self.plugin.cmd_ascend(FakeEvent("a1", "修仙飞升 确认")))
+        self.assertIn("白日飞升", r1[0])
+        q = await self.plugin.db.get_player("a1")
+        self.assertEqual((q.ascension, q.level_index, q.experience, q.weapon), (1, 0, 0, ""))
+        self.assertEqual(q.gold, gold)
+        self.assertEqual(q.get_storage_ring_items().get("青锋剑"), 1)
+        self.assertGreater(q.ascension_multiplier(), 1.0)
+        rank = await self.plugin.ranking_mgr.format_ranking_text("境界")
+        self.assertIn("1转", rank)
+
+    async def test_shop_personal_limit(self):
+        p = await self._new("shop1")
+        p.gold = 10**9
+        await self.plugin.db.update_player(p)
+        _, items = await self.plugin.shop_mgr.get_or_refresh_pavilion("pill_pavilion", force_refresh=True)
+        it = items[0]
+        it["stock"] = 99
+        it["price"] = 1
+        await self.plugin.db.save_shop_data("pill_pavilion", int(time.time()), items)
+        ok1, msg1 = await self.plugin.shop_mgr.buy_item("shop1", it["name"], 3)
+        self.assertTrue(ok1, msg1)
+        ok2, msg2 = await self.plugin.shop_mgr.buy_item("shop1", it["name"], 1)
+        self.assertFalse(ok2)
+        self.assertIn("限购", msg2)
+
+    async def test_pest_help_reward_daily_limit(self):
+        await self._new("ph1")
+        await self._new("ph2")
+        await self.plugin.farm_mgr.plant_seed("ph2", "青灵草种", 1)
+        with patch.object(self.plugin.farm_mgr, "compute_pest_count", return_value=2):
+            ok1, msg1 = await self.plugin.farm_mgr.clear_pests("ph1", "ph2")
+            p_after1 = await self.plugin.db.get_player("ph1")
+            ok2, msg2 = await self.plugin.farm_mgr.clear_pests("ph1", "ph2")
+            p_after2 = await self.plugin.db.get_player("ph1")
+        self.assertTrue(ok1 and ok2)
+        self.assertIn("答谢", msg1)
+        self.assertIn("上限", msg2)
+        self.assertEqual(p_after1.experience, p_after2.experience)
+
+    async def test_duel_protection_and_poison(self):
+        p1 = await self._new("x1", "甲")
+        p2 = await self._new("x2", "乙")
+        p1.level_index = 12
+        await self.plugin.db.update_player(p1)
+        r = await run_cmd(self.plugin.cmd_duel(FakeEvent("x1", "修仙决斗", at_ids=["x2"])))
+        self.assertIn("以大欺小", r[0])
+        p1.level_index = 3
+        await self.plugin.db.update_player(p1)
+        from astrbot_plugin_cultivation.utils.common import today_str
+
+        await self.plugin.db.increment_daily_counter("x2", "duel_defend_loss", today_str(), 3)
+        r2 = await run_cmd(self.plugin.cmd_duel(FakeEvent("x1", "修仙决斗", at_ids=["x2"])))
+        self.assertIn("免战", r2[0])
+
+        self.plugin.pill_mgr.add_pill(p1, "虚弱丹", 1)
+        await self.plugin.db.update_player(p1)
+        r3 = await run_cmd(self.plugin.cmd_poison(FakeEvent("x1", "修仙施毒 虚弱丹", at_ids=["x2"])))
+        self.assertIn("经脉滞涩", r3[0])
+        target = await self.plugin.db.get_player("x2")
+        self.assertLess(self.plugin.pill_mgr.get_active_multipliers(target)["magic_damage"], 1.0)
+        self.assertFalse(self.plugin.pill_mgr.has_pill(await self.plugin.db.get_player("x1"), "虚弱丹"))
+
+    async def test_adventure_costs_resource_and_register_starts_rebirth_cd(self):
+        p = await self._new("ad1")
+        p.spiritual_qi = 0
+        await self.plugin.db.update_player(p)
+        ok, msg = await self.plugin.adventure_mgr.start_adventure("ad1", None, "长途")
+        self.assertFalse(ok)
+        self.assertIn("不足", msg)
+        r = await run_cmd(self.plugin.cmd_rebirth(FakeEvent("ad1", "修仙重开 确认")))
+        self.assertIn("冷却", r[0])
+
+    async def test_rewards_scale_with_realm(self):
+        cm = self.plugin.cultivation_mgr
+        low = cm.exp_for_minutes(0, 60)
+        high = cm.exp_for_minutes(20, 60)
+        self.assertGreater(high, low * 10)
+        await self._new("ck1")
+        p = await self.plugin.db.get_player("ck1")
+        p.level_index = 20
+        await self.plugin.db.update_player(p)
+        await run_cmd(self.plugin.cmd_check_in(FakeEvent("ck1", "修仙签到")))
+        q = await self.plugin.db.get_player("ck1")
+        self.assertGreaterEqual(q.experience - p.experience, cm.exp_for_minutes(20, 60) - 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

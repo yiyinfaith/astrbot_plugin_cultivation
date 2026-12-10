@@ -11,23 +11,29 @@ from ..models import Player
 from .game_settings import GameSettings
 
 
+# 灵根倍率收窄到 0.7x~1.6x：好灵根有明显优势，但不至于让差灵根永远追不上
 SPIRIT_ROOT_POOLS: List[Tuple[str, float, List[str]]] = [
-    ("pseudo", 0.5, ["金木水火土伪灵根"]),
-    ("four", 0.7, ["金木水火四灵根", "金木水土四灵根", "木水火土四灵根"]),
+    ("pseudo", 0.7, ["金木水火土伪灵根"]),
+    ("four", 0.8, ["金木水火四灵根", "金木水土四灵根", "木水火土四灵根"]),
     ("three", 0.9, ["金木水三灵根", "木火土三灵根", "水火金三灵根", "金水土三灵根"]),
-    ("double", 1.1, ["金木双灵根", "水木双灵根", "火土双灵根", "金火双灵根", "水土双灵根"]),
-    ("single", 1.3, ["金灵根", "木灵根", "水灵根", "火灵根", "土灵根"]),
-    ("variant", 1.5, ["风灵根", "雷灵根", "冰灵根", "光灵根", "暗灵根"]),
-    ("heaven", 1.8, ["天金灵根", "天木灵根", "天水灵根", "天火灵根", "天土灵根"]),
-    ("legend", 2.2, ["混沌灵根", "五行道体", "先天道体"]),
+    ("double", 1.0, ["金木双灵根", "水木双灵根", "火土双灵根", "金火双灵根", "水土双灵根"]),
+    ("single", 1.1, ["金灵根", "木灵根", "水灵根", "火灵根", "土灵根"]),
+    ("variant", 1.2, ["风灵根", "雷灵根", "冰灵根", "光灵根", "暗灵根"]),
+    ("heaven", 1.35, ["天金灵根", "天木灵根", "天水灵根", "天火灵根", "天土灵根"]),
+    ("legend", 1.5, ["混沌灵根", "五行道体", "先天道体"]),
 ]
 
 ROOT_SPEED_MAP: Dict[str, float] = {}
 for _tier_key, _spd, _names in SPIRIT_ROOT_POOLS:
     for _name in _names:
         ROOT_SPEED_MAP[_name] = _spd
-ROOT_SPEED_MAP["先天道体"] = 2.5
-ROOT_SPEED_MAP["五行道体"] = 2.3
+ROOT_SPEED_MAP["先天道体"] = 1.6
+ROOT_SPEED_MAP["五行道体"] = 1.55
+
+# 寿元：闭关/历练每修行 1 小时消耗 1 年；耗尽后修为收益减半、破境成功率 -10%
+LIFESPAN_YEARS_PER_HOUR = 1.0
+EXHAUSTED_EXP_MULT = 0.5
+EXHAUSTED_BREAKTHROUGH_PENALTY = 0.10
 
 
 class CultivationManager:
@@ -91,7 +97,71 @@ class CultivationManager:
             mental_power=random.randint(90, 130),
         )
         player.set_storage_ring_items({"青灵草种": 2})
+        player.qi_updated_at = int(time.time())
         return player
+
+    # ---------- 统一奖励折算：所有日常/社交奖励按「当前境界 N 分钟闭关」计算 ----------
+    def exp_for_minutes(self, level_index: int, minutes: float, cultivation_type: str = "灵修") -> int:
+        """当前境界 1.0x 灵根下闭关 minutes 分钟的修为，保证奖励随境界同步成长。"""
+        return max(1, int(round(self.get_base_exp_per_minute(level_index, cultivation_type) * float(minutes))))
+
+    def gold_per_minute(self, level_index: int) -> float:
+        """当前境界可进入的最高历练地图每分钟灵石（不含行程倍率），用作灵石类奖励的统一锚点。"""
+        maps = self.config_manager.adventure_config.get("maps", []) or []
+        unlocked = [m for m in maps if int(m.get("required_level", 0)) <= level_index] or maps[:1]
+        base = float(unlocked[-1].get("base_gold_per_min", 16)) if unlocked else 16.0
+        return base * (1.0 + level_index * 0.08)
+
+    def gold_for_minutes(self, level_index: int, minutes: float) -> int:
+        return max(1, int(round(self.gold_per_minute(level_index) * float(minutes))))
+
+    # ---------- 寿元 ----------
+    @staticmethod
+    def lifespan_exhausted(player: Player) -> bool:
+        return int(player.lifespan) <= 0
+
+    @staticmethod
+    def consume_lifespan(player: Player, minutes: float) -> int:
+        """按修行时长扣减寿元（不低于 0），返回实际消耗年数。"""
+        years = int(max(0.0, float(minutes)) / 60.0 * LIFESPAN_YEARS_PER_HOUR)
+        if years <= 0:
+            return 0
+        used = min(int(player.lifespan), years)
+        player.lifespan = max(0, int(player.lifespan) - years)
+        return used
+
+    # ---------- 飞升 ----------
+    def ascension_exp_required(self, cultivation_type: str = "灵修") -> int:
+        """飞升门槛：圆满后再积累一个大境界跨度的修为。"""
+        levels = self.config_manager.get_level_data(cultivation_type)
+        if len(levels) < 2:
+            return 0
+        top = int(levels[-1].get("exp_needed", 0))
+        prev = int(levels[-2].get("exp_needed", 0))
+        return top + max(1, top - prev)
+
+    def reset_for_ascension(self, player: Player) -> None:
+        """飞升重修：境界与基础属性归零重铸，保留灵石、物品、药园、灵根与特殊潜能。"""
+        fresh = self.create_new_player(player.user_id, player.user_name, player.cultivation_type)
+        player.ascension = int(player.ascension or 0) + 1
+        player.level_index = 0
+        player.experience = 0
+        player.level_up_rate = 0
+        player.lifespan = 100 + 200 * player.ascension
+        for attr in (
+            "max_spiritual_qi",
+            "max_blood_qi",
+            "magic_damage",
+            "physical_damage",
+            "magic_defense",
+            "physical_defense",
+            "mental_power",
+        ):
+            setattr(player, attr, getattr(fresh, attr))
+        player.restore_all_resources()
+        gains = player.get_permanent_pill_gains()
+        keep = {k: v for k, v in gains.items() if k in ("_limit_bonus", "_death_protect", "_special_doses")}
+        player.set_permanent_pill_gains(keep)
 
     def get_max_cultivation_minutes(self, level_index: int) -> int:
         """闭关最长有效计息分钟数（最低 6 小时，最高 24 小时）。"""
@@ -101,7 +171,7 @@ class CultivationManager:
     def _target_hours_for_level(level_index: int) -> float:
         """基准(1.0x 灵根、默认配置)突破当前小境界所需的纯闭关小时数，形成平滑放置曲线。"""
         if level_index < 10:
-            # 炼气 1~10 层：合计约 10.5 小时（单灵根约 8 小时，第 1 天体验筑基）
+            # 炼气 1~10 层：合计约 10.5 小时（1.0x 灵根，第 1 天即可体验筑基）
             return 0.45 + level_index * 0.13
         if level_index < 13:
             # 筑基 3 层：约 21 小时（约 2 天金丹）
@@ -157,5 +227,8 @@ class CultivationManager:
         base_per_min = self.get_base_exp_per_minute(player.level_index, player.cultivation_type)
         root_speed = self.get_root_speed(player.spiritual_root)
         total_mult = root_speed * (1.0 + max(0.0, technique_bonus)) * max(0.1, pill_exp_multiplier)
-        gained = int(effective_min * base_per_min * total_mult)
+        # 寿元耗尽后的时段修为减半（闭关途中耗尽时按分钟拆分计算）
+        full_min = min(effective_min, max(0, int(player.lifespan)) * 60.0 / LIFESPAN_YEARS_PER_HOUR)
+        weighted_min = full_min + (effective_min - full_min) * EXHAUSTED_EXP_MULT
+        gained = int(weighted_min * base_per_min * total_mult)
         return effective_min, max(1, gained), elapsed_sec

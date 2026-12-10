@@ -5,14 +5,18 @@ from __future__ import annotations
 import hashlib
 import random
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from ..config_manager import ConfigManager
+from ..core.breakthrough_manager import pity_cap
 from ..core.game_settings import GameSettings
 from ..core.storage_ring_manager import StorageRingManager
 from ..data.database import DataBase
 from ..models import Player, SpiritFarmPlot, SpiritFarmProfile
 from ..utils.common import format_duration, today_str
+
+if TYPE_CHECKING:
+    from ..core.cultivation_manager import CultivationManager
 
 
 class SpiritFarmManager:
@@ -25,11 +29,24 @@ class SpiritFarmManager:
         config_manager: ConfigManager,
         settings: GameSettings,
         ring_manager: StorageRingManager,
+        cultivation_mgr: Optional["CultivationManager"] = None,
     ):
+        from ..core.cultivation_manager import CultivationManager
+
         self.db = db
         self.config_manager = config_manager
         self.settings = settings
         self.ring_manager = ring_manager
+        self.cultivation_mgr = cultivation_mgr or CultivationManager(config_manager, settings)
+
+    def _exp_minutes(self, player: Player, key: str, default: float) -> int:
+        """按「当前境界 N 分钟闭关」折算修为奖励，奖励随境界同步成长。"""
+        minutes = float(self.cfg.get(key, default))
+        return self.cultivation_mgr.exp_for_minutes(player.level_index, minutes, player.cultivation_type)
+
+    def _gold_minutes(self, player: Player, key: str, default: float) -> int:
+        minutes = float(self.cfg.get(key, default))
+        return self.cultivation_mgr.gold_for_minutes(player.level_index, minutes)
 
     @property
     def cfg(self) -> Dict[str, Any]:
@@ -468,12 +485,12 @@ class SpiritFarmManager:
                 return False, "药园里没有需要铲除的枯萎地块。"
             for p in withered:
                 await self.db.delete_farm_plot(user_id, p.plot_index)
-            exp_gain = len(withered) * 25
+            exp_gain = len(withered) * self._exp_minutes(player, "shovel_exp_minutes", 0.5)
             player.experience += exp_gain
             await self.db.update_player(player)
             return (
                 True,
-                f"🧹 已翻土铲除 {len(withered)} 块枯萎灵田，地块恢复空闲并获劳作修为 +{exp_gain}！",
+                f"🧹 已翻土铲除 {len(withered)} 块枯萎灵田，地块恢复空闲并获劳作修为 +{exp_gain:,}！",
             )
 
     async def clear_pests(self, actor_id: str, target_id: Optional[str] = None) -> Tuple[bool, str]:
@@ -507,17 +524,31 @@ class SpiritFarmManager:
                 who = "你的" if is_self else f"【{owner.user_name}】的"
                 return False, f"{who}随身药园干干净净，目前没有噬灵虫作祟。"
 
-            exp_gain = total_bugs * 30
-            gold_gain = 0 if is_self else total_bugs * 15
+            if is_self:
+                exp_gain = total_bugs * self._exp_minutes(actor, "pest_self_exp_minutes", 1)
+                actor.experience += exp_gain
+                await self.db.update_player(actor)
+                return True, f"🪲 已施法清除 {affected_plots} 块地共 {total_bugs} 只噬灵虫，修为 +{exp_gain:,}！"
+
+            limit = int(self.settings.farm_daily_pest_reward_limit)
+            day = today_str()
+            used = await self.db.get_daily_counter(actor_id, "pest_help", day)
+            if used >= limit:
+                return (
+                    True,
+                    f"🪲 你帮【{owner.user_name}】清除了 {affected_plots} 块地共 {total_bugs} 只噬灵虫！\n"
+                    f"（今日除虫答谢已达上限 {limit} 次，纯粹助人为乐！）",
+                )
+            await self.db.increment_daily_counter(actor_id, "pest_help", day)
+            exp_gain = total_bugs * self._exp_minutes(actor, "pest_help_exp_minutes", 2)
+            gold_gain = total_bugs * self._gold_minutes(actor, "pest_help_gold_minutes", 1)
             actor.experience += exp_gain
             actor.gold += gold_gain
             await self.db.update_player(actor)
-
-            if is_self:
-                return True, f"🪲 已施法清除 {affected_plots} 块地共 {total_bugs} 只噬灵虫，修为 +{exp_gain}！"
             return (
                 True,
-                f"🪲 你帮【{owner.user_name}】清除了 {affected_plots} 块地共 {total_bugs} 只噬灵虫，获答谢：修为 +{exp_gain}、灵石 +{gold_gain}！",
+                f"🪲 你帮【{owner.user_name}】清除了 {affected_plots} 块地共 {total_bugs} 只噬灵虫，"
+                f"获答谢：修为 +{exp_gain:,}、灵石 +{gold_gain:,}（今日 {used + 1}/{limit}）！",
             )
 
     async def unlock_plot(self, user_id: str) -> Tuple[bool, str]:
@@ -639,12 +670,12 @@ class SpiritFarmManager:
 
             reward_note = "（今日浇水答谢已达上限，纯粹助人为乐！）"
             if water_used < self.settings.farm_daily_water_limit:
-                exp_r = int(self.cfg.get("water_reward_exp", 80))
-                gold_r = int(self.cfg.get("water_reward_gold", 35))
+                exp_r = self._exp_minutes(actor, "water_reward_exp_minutes", 6)
+                gold_r = self._gold_minutes(actor, "water_reward_gold_minutes", 3)
                 actor.experience += exp_r
                 actor.gold += gold_r
                 await self.db.update_player(actor)
-                reward_note = f"天道感念善举，你获得答谢：修为 +{exp_r}、灵石 +{gold_r}（今日 {water_used + 1}/{self.settings.farm_daily_water_limit}）。"
+                reward_note = f"天道感念善举，你获得答谢：修为 +{exp_r:,}、灵石 +{gold_r:,}（今日 {water_used + 1}/{self.settings.farm_daily_water_limit}）。"
 
             return (
                 True,
@@ -698,7 +729,7 @@ class SpiritFarmManager:
 
             if random.random() < self.settings.farm_steal_fail_rate:
                 thief_profile.steal_fail_count += 1
-                gold_pen = min(thief.gold, int(self.cfg.get("steal_fail_gold_penalty", 50)))
+                gold_pen = min(thief.gold, self._gold_minutes(thief, "steal_fail_gold_minutes", 5))
                 thief.gold -= gold_pen
                 loss_ratio = float(self.cfg.get("steal_fail_hp_loss_ratio", 0.12))
                 if thief.cultivation_type == "灵修":
@@ -782,14 +813,15 @@ class SpiritFarmManager:
             bonus_each = int(info.get("breakthrough_bonus", 0))
             bonus_note = ""
             if bonus_each > 0:
+                cap = pity_cap(player.level_index + 1)
                 old_rate = player.level_up_rate
-                new_rate = max(old_rate, min(45, old_rate + bonus_each * count))
+                new_rate = max(old_rate, min(cap, old_rate + bonus_each * count))
                 player.level_up_rate = new_rate
                 added = new_rate - old_rate
                 if added > 0:
-                    bonus_note = f"\n✨ 稀有灵草精华护体：下次突破成功率 +{added}%（当前总破境保底 {player.level_up_rate}%/上限45%）"
+                    bonus_note = f"\n✨ 稀有灵草精华护体：下次突破成功率 +{added}%（当前总破境保底 {player.level_up_rate}%/上限{cap}%）"
                 else:
-                    bonus_note = f"\n✨ 破境保底已达上限（{player.level_up_rate}%/45%），本次仅吸收修为。"
+                    bonus_note = f"\n✨ 破境保底已达上限（{player.level_up_rate}%/{cap}%），本次仅吸收修为。"
 
             await self.db.update_player(player)
             return (

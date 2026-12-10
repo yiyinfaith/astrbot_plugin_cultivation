@@ -351,11 +351,17 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(p.max_spiritual_qi - old_sq, 180)
         self.assertEqual(p.magic_damage - old_md, 27)
 
-        # 4. 旧法器 equip_effects 解析正确（戮仙剑阵 attack=800, defense=200）
+        # 4. 旧法器 equip_effects 解析正确（戮仙剑阵 attack/defense 映射为双攻双防）
         lx = self.plugin.equipment_mgr.resolve_item("戮仙剑阵")
         self.assertIsNotNone(lx)
-        self.assertEqual(lx.magic_damage, 800)
-        self.assertEqual(lx.magic_defense, 200)
+        raw_fx = cm.get_item_by_name("戮仙剑阵")["equip_effects"]
+        self.assertEqual(lx.magic_damage, raw_fx["attack"])
+        self.assertEqual(lx.physical_damage, raw_fx["attack"])
+        self.assertEqual(lx.magic_defense, raw_fx["defense"])
+        # 防具 max_hp 同时加灵气与气血上限，不再错映射为神识
+        armor = self.plugin.equipment_mgr.resolve_item("玄铁甲")
+        hp_fx = cm.get_item_by_name("玄铁甲")["equip_effects"]["max_hp"]
+        self.assertEqual((armor.spiritual_qi, armor.blood_qi, armor.mental_power), (hp_fx, hp_fx, 0))
 
         # 5. utility_pills.json 全子类生效：定魂丹护盾免疫霉运丹，无盾时霉运丹真实扣破境率
         p.level_index = 20
@@ -364,11 +370,16 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         ok1, m1 = self.plugin.pill_mgr.use_pill(p, "定魂丹", 1)
         self.assertTrue(ok1, m1)
         self.assertTrue(p.has_debuff_shield)
-        ok2, m2 = self.plugin.pill_mgr.use_pill(p, "霉运丹", 1)
-        self.assertTrue(ok2)
+        # 毒丹不能自服，只能施放给他人
+        ok_self, m_self = self.plugin.pill_mgr.use_pill(p, "霉运丹", 1)
+        self.assertFalse(ok_self)
+        self.assertIn("修仙施毒", m_self)
+        bad = cm.get_pill_by_name("霉运丹")
+        ok2, m2 = self.plugin.pill_mgr.apply_debuff(p, bad)
+        self.assertFalse(ok2)
         self.assertIn("定魂护盾", m2)
         self.assertFalse(p.has_debuff_shield)
-        ok3, m3 = self.plugin.pill_mgr.use_pill(p, "霉运丹", 1)
+        ok3, m3 = self.plugin.pill_mgr.apply_debuff(p, bad)
         self.assertTrue(ok3)
         self.assertIn("霉运缠身", m3)
         self.assertLess(self.plugin.pill_mgr.get_active_multipliers(p)["breakthrough_bonus"], 0.0)
@@ -426,8 +437,8 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         ok_kb, _ = self.plugin.pill_mgr.use_pill(p, "狂暴丹", 1)
         self.assertTrue(ok_kb)
         m_kb = self.plugin.pill_mgr.get_active_multipliers(p)
-        self.assertAlmostEqual(m_kb["physical_damage"], 3.0)
-        self.assertAlmostEqual(m_kb["physical_defense"], 0.5)
+        self.assertAlmostEqual(m_kb["physical_damage"], 1.5)
+        self.assertAlmostEqual(m_kb["physical_defense"], 0.7)
         self.assertAlmostEqual(m_kb["magic_damage"], 1.0)
 
         old_max_sq = p.max_spiritual_qi

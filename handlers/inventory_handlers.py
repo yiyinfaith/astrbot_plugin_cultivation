@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Dict, List
 
-from ..core.shop_manager import PAVILIONS
+from ..core.shop_manager import PAVILIONS, personal_limit
 from ..utils.common import (
     extract_target_user_id,
     format_duration,
@@ -128,15 +128,27 @@ class InventoryHandlers:
         if not pill:
             yield event.plain_result(f"未找到丹药「{args[0]}」。")
             return
+        cm = self.p.config_manager
+        req = int(pill.get("required_level_index", 0))
         lines = [
             f"💊 【{pill['name']}】[{pill.get('rank', '凡品')}]",
-            f"描述：{pill.get('description', '暂无描述')}",
+            f"效果：{self.p.pill_mgr.describe_pill(pill)}",
+            f"服用境界：{cm.get_level_name(req)}及以上" if req > 0 else "服用境界：不限",
             f"参考价：{int(pill.get('price', 0)):,} 灵石",
         ]
-        if pill.get("exp_gain"):
-            lines.append(f"修为增益：+{int(pill['exp_gain']):,}")
-        if pill.get("breakthrough_bonus"):
-            lines.append(f"破境加成：{float(pill['breakthrough_bonus']):+.0%}")
+        tlv = pill.get("target_level_index")
+        if pill.get("subtype") == "breakthrough" and tlv is not None:
+            lines.append(f"适用突破：{cm.get_level_name(max(0, int(tlv) - 1))} → {cm.get_level_name(int(tlv))}")
+        player = await self.p.db.get_player(str(event.get_sender_id()))
+        max_doses = self.p.pill_mgr.max_doses_of(pill)
+        if pill.get("pill_category") == "legacy" and any(
+            k in (pill.get("effect") or {})
+            for k in ("add_attack", "add_defense", "add_max_hp", "add_spiritual_power", "add_mental_power")
+        ):
+            max_doses = int(pill.get("max_doses") or 5)
+        if player and max_doses is not None:
+            taken = self.p.pill_mgr.doses_taken(player, pill["name"])
+            lines.append(f"你已服用：{taken}/{max_doses} 颗")
         yield event.plain_result("\n".join(lines))
 
     async def handle_recipes(self, event):
@@ -177,7 +189,8 @@ class InventoryHandlers:
             disc = it.get("discount", 1.0)
             tag = f"({disc*10:.1f}折)" if disc < 0.99 else ""
             lines.append(
-                f"{idx}. {it['name']} [{it.get('rank', '凡品')}] — {it['price']:,} 灵石 {tag}｜余 {it['stock']}"
+                f"{idx}. {it['name']} [{it.get('rank', '凡品')}] — {it['price']:,} 灵石 {tag}"
+                f"｜余 {it['stock']}｜每人限购 {personal_limit(str(it.get('category', '')))}"
             )
         yield event.plain_result("\n".join(lines))
 
@@ -438,4 +451,67 @@ class InventoryHandlers:
                             f"🎁 赠礼已直接送达！（今日已赠 {used + 1}/{self.DAILY_GIFT_LIMIT}）\n"
                             f"【{sender.user_name}】赠予【{receiver.user_name}】的【{item_name}】x{count} 已自动收入对方{dest}。"
                         )
+        yield event.plain_result(reply)
+
+    # ==================== 施毒 ====================
+
+    DAILY_POISON_LIMIT = 3
+    DAILY_POISONED_LIMIT = 3
+
+    async def handle_poison(self, event):
+        """对群友施放毒丹（虚弱丹/衰弱丹/霉运丹等），定魂丹护盾可抵挡。"""
+        from ..core.pill_manager import DEBUFF_SUBTYPES
+
+        uid = str(event.get_sender_id())
+        args = get_command_args(event)
+        target_id = extract_target_user_id(event, args, first_arg_only=True)
+        clean_args = list(args)
+        if target_id and clean_args and clean_args[0].lstrip("@") == target_id:
+            clean_args = clean_args[1:]
+        if not target_id or not clean_args:
+            yield event.plain_result("用法：修仙施毒 @道友 <毒丹名>（虚弱丹/衰弱丹/霉运丹等，对方的定魂丹护盾可抵挡）")
+            return
+        if target_id == uid:
+            yield event.plain_result("毒丹是用来对付别人的，莫要自残。")
+            return
+        pill_name = clean_args[0]
+        pill = self.p.config_manager.get_pill_by_name(pill_name)
+        if not pill or pill.get("subtype") not in DEBUFF_SUBTYPES:
+            yield event.plain_result(f"「{pill_name}」不是毒丹，无法施毒。")
+            return
+
+        async with self.p.db.transaction():
+            actor = await self.p.db.get_player(uid)
+            target = await self.p.db.get_player(target_id)
+            day = today_str()
+            if not actor:
+                reply = "请先发送「修仙注册」踏入仙途。"
+            elif not target:
+                reply = "对方尚未入道。"
+            elif actor.level_index < int(pill.get("required_level_index", 0)):
+                need = self.p.config_manager.get_level_name(
+                    int(pill.get("required_level_index", 0)), actor.cultivation_type
+                )
+                reply = f"施放「{pill_name}」需要达到【{need}】境界。"
+            elif not self.p.pill_mgr.has_pill(actor, pill_name, 1):
+                reply = f"你的丹药背包中没有「{pill_name}」。"
+            else:
+                used = await self.p.db.get_daily_counter(uid, "poison_cast", day)
+                hit = await self.p.db.get_daily_counter(target_id, "poisoned", day)
+                if used >= self.DAILY_POISON_LIMIT:
+                    reply = f"今日施毒次数已用尽（{used}/{self.DAILY_POISON_LIMIT}），明日再来。"
+                elif hit >= self.DAILY_POISONED_LIMIT:
+                    reply = f"【{target.user_name}】今日已身中数毒，百毒不侵，明日再来。"
+                else:
+                    self.p.pill_mgr.remove_pill(actor, pill_name, 1)
+                    landed, effect_msg = self.p.pill_mgr.apply_debuff(target, pill)
+                    await self.p.db.increment_daily_counter(uid, "poison_cast", day, 1)
+                    if landed:
+                        await self.p.db.increment_daily_counter(target_id, "poisoned", day, 1)
+                    await self.p.db.update_player(actor)
+                    await self.p.db.update_player(target)
+                    reply = (
+                        f"🧪 【{actor.user_name}】暗中向【{target.user_name}】施放了【{pill_name}】！\n"
+                        f"{effect_msg}\n（今日施毒 {used + 1}/{self.DAILY_POISON_LIMIT}）"
+                    )
         yield event.plain_result(reply)

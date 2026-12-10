@@ -67,6 +67,7 @@ class GameSettings:
     farm_growth_speed_multiplier: float = 1.0
     farm_daily_water_limit: int = 10
     farm_daily_steal_limit: int = 8
+    farm_daily_pest_reward_limit: int = 10
     farm_steal_fail_rate: float = 0.25
 
     # spirit_root weights
@@ -146,6 +147,7 @@ class GameSettings:
             ),
             farm_daily_water_limit=_parse_int(farm.get("daily_water_limit", 10), 10, 1, 100),
             farm_daily_steal_limit=_parse_int(farm.get("daily_steal_limit", 8), 8, 1, 100),
+            farm_daily_pest_reward_limit=_parse_int(farm.get("daily_pest_reward_limit", 10), 10, 0, 100),
             farm_steal_fail_rate=_parse_float(farm.get("steal_fail_rate", 0.25), 0.25, 0.0, 0.95),
             spirit_root_weights=weights,
         )
@@ -163,5 +165,6 @@ class GameSettings:
             "farm_growth_speed_multiplier": self.farm_growth_speed_multiplier,
             "farm_daily_water_limit": self.farm_daily_water_limit,
             "farm_daily_steal_limit": self.farm_daily_steal_limit,
+            "farm_daily_pest_reward_limit": self.farm_daily_pest_reward_limit,
             "farm_steal_fail_rate": self.farm_steal_fail_rate,
         }

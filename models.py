@@ -3,12 +3,20 @@
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import dataclass, field
 from enum import IntEnum
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 if TYPE_CHECKING:
     from .config_manager import ConfigManager
+
+
+# 灵气/气血自然恢复：每小时恢复上限的 25%（惰性结算，读取存档时按时间差补足）
+QI_REGEN_RATIO_PER_HOUR = 0.25
+# 每转飞升全属性 +10%，最多计 10 转
+ASCENSION_ATTR_BONUS = 0.10
+ASCENSION_BONUS_CAP = 10
 
 
 class UserStatus(IntEnum):
@@ -114,6 +122,62 @@ class Player:
     storage_ring: str = "基础储物戒"
     storage_ring_items: str = "{}"
 
+    # 飞升转数与灵气气血恢复时间戳
+    ascension: int = 0
+    qi_updated_at: int = 0
+
+    # ---------- 主修资源（灵修=灵气，体修=气血） ----------
+    def main_resource_fields(self) -> Tuple[str, str]:
+        if self.cultivation_type == "体修":
+            return "blood_qi", "max_blood_qi"
+        return "spiritual_qi", "max_spiritual_qi"
+
+    def main_resource_name(self) -> str:
+        return "气血" if self.cultivation_type == "体修" else "灵气"
+
+    def get_main_resource(self) -> Tuple[int, int]:
+        cur_f, max_f = self.main_resource_fields()
+        return int(getattr(self, cur_f)), max(1, int(getattr(self, max_f)))
+
+    def main_resource_ratio(self) -> float:
+        cur, mx = self.get_main_resource()
+        return max(0.0, min(1.0, cur / mx))
+
+    def change_main_resource(self, delta: int) -> int:
+        """按绝对值增减主修资源（夹在 0~上限），返回实际变化量。"""
+        cur_f, max_f = self.main_resource_fields()
+        cur = int(getattr(self, cur_f))
+        mx = max(1, int(getattr(self, max_f)))
+        nxt = max(0, min(mx, cur + int(delta)))
+        setattr(self, cur_f, nxt)
+        return nxt - cur
+
+    def restore_all_resources(self) -> None:
+        self.spiritual_qi = self.max_spiritual_qi
+        self.blood_qi = self.max_blood_qi
+
+    def clamp_resources(self) -> None:
+        self.spiritual_qi = max(0, min(self.spiritual_qi, self.max_spiritual_qi))
+        self.blood_qi = max(0, min(self.blood_qi, self.max_blood_qi))
+
+    def apply_natural_regen(self, now: Optional[int] = None) -> None:
+        """惰性结算灵气/气血自然恢复，未保存时下次读取会按同一时间戳重新计算，结果一致。"""
+        ts = int(now if now is not None else time.time())
+        last = int(self.qi_updated_at or 0)
+        if last <= 0 or ts <= last:
+            self.qi_updated_at = max(last, ts) if last > 0 else ts
+            self.clamp_resources()
+            return
+        hours = (ts - last) / 3600.0
+        ratio = hours * QI_REGEN_RATIO_PER_HOUR
+        self.spiritual_qi = min(self.max_spiritual_qi, self.spiritual_qi + int(self.max_spiritual_qi * ratio))
+        self.blood_qi = min(self.max_blood_qi, self.blood_qi + int(self.max_blood_qi * ratio))
+        self.qi_updated_at = ts
+        self.clamp_resources()
+
+    def ascension_multiplier(self) -> float:
+        return 1.0 + ASCENSION_ATTR_BONUS * max(0, min(ASCENSION_BONUS_CAP, int(self.ascension or 0)))
+
     def get_level(self, config_manager: "ConfigManager") -> str:
         return config_manager.get_level_name(self.level_index, self.cultivation_type)
 
@@ -207,10 +271,33 @@ class Player:
             total["magic_defense"] += item.magic_defense
             total["physical_defense"] += item.physical_defense
             total["mental_power"] += item.mental_power
+            total["max_spiritual_qi"] += item.spiritual_qi
+            total["max_blood_qi"] += item.blood_qi
             if item.item_type == "main_technique":
                 total["exp_multiplier"] += item.exp_multiplier
-                total["max_spiritual_qi"] += item.spiritual_qi
-                total["max_blood_qi"] += item.blood_qi
+
+        # 洗髓/易筋潜能加成与飞升道果加成：按比例放大面板属性
+        try:
+            limit_bonus = float(self.get_permanent_pill_gains().get("_limit_bonus", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            limit_bonus = 0.0
+        scale = self.ascension_multiplier() + max(0.0, limit_bonus)
+        if scale != 1.0:
+            for key in (
+                "magic_damage",
+                "physical_damage",
+                "magic_defense",
+                "physical_defense",
+                "mental_power",
+                "max_spiritual_qi",
+                "max_blood_qi",
+            ):
+                total[key] = int(total[key] * scale)
+        # 当前灵气/气血按与基础上限相同的比例换算到面板上限
+        total["spiritual_qi"] = int(
+            total["max_spiritual_qi"] * (self.spiritual_qi / max(1, self.max_spiritual_qi))
+        )
+        total["blood_qi"] = int(total["max_blood_qi"] * (self.blood_qi / max(1, self.max_blood_qi)))
 
         if pill_multipliers:
             total["physical_damage"] = int(
@@ -249,7 +336,7 @@ class Player:
             + defense * 3
             + vitality * 0.6
             + attrs["mental_power"] * 0.8
-            + self.level_index * 120
+            + (self.level_index + int(self.ascension or 0) * 36) * 120
         )
 
 

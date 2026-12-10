@@ -3,438 +3,498 @@
         "name": "一品气血丹",
         "type": "丹药",
         "rank": "凡品",
-        "description": "普通的丹药，能恢复少量气血。",
-        "price": 50,
+        "description": "主修灵气/气血 +130。",
+        "price": 180,
         "effect": {
-            "add_hp": 100
+            "add_hp": 130
         },
-        "shop_weight": 1000
+        "shop_weight": 1000,
+        "required_level_index": 0
     },
     "1002": {
         "name": "一品培元丹",
         "type": "丹药",
         "rank": "凡品",
-        "description": "炼气期修士常用的修炼丹药，能增加少量修为。",
-        "price": 100,
+        "description": "修为 +300。",
+        "price": 360,
         "effect": {
-            "add_experience": 80
+            "add_experience": 300
         },
-        "shop_weight": 1000
+        "shop_weight": 1000,
+        "required_level_index": 0
     },
     "1003": {
         "name": "一品凝气丹",
         "type": "丹药",
         "rank": "凡品",
-        "description": "辅助炼气修士稳固修为，打牢根基。",
-        "price": 150,
+        "description": "修为 +440。",
+        "price": 540,
         "effect": {
-            "add_experience": 120
+            "add_experience": 440
         },
-        "shop_weight": 1000
+        "shop_weight": 1000,
+        "required_level_index": 0
     },
     "1004": {
         "name": "二品回春丹",
         "type": "丹药",
         "rank": "凡品",
-        "description": "炼气后期修士使用的疗伤丹药，效果显著。",
-        "price": 200,
+        "description": "主修灵气/气血 +330。",
+        "price": 720,
         "effect": {
-            "add_hp": 250
+            "add_hp": 330
         },
-        "shop_weight": 1000
+        "shop_weight": 1000,
+        "required_level_index": 0
     },
     "1005": {
         "name": "二品引气丹",
         "type": "丹药",
         "rank": "凡品",
-        "description": "引导天地灵气入体，快速提升修为。",
-        "price": 300,
+        "description": "修为 +740。",
+        "price": 1100,
         "effect": {
-            "add_experience": 200
+            "add_experience": 740
         },
-        "shop_weight": 1000
+        "shop_weight": 1000,
+        "required_level_index": 0
     },
     "1006": {
         "name": "二品壮元丹",
         "type": "丹药",
         "rank": "凡品",
-        "description": "强化经脉，增进修为，是筑基前的重要丹药。",
-        "price": 400,
+        "description": "修为 +1,100。",
+        "price": 1400,
         "effect": {
-            "add_experience": 300
+            "add_experience": 1100
         },
-        "shop_weight": 1000
+        "shop_weight": 1000,
+        "required_level_index": 0
     },
     "1007": {
         "name": "三品回元丹",
         "type": "丹药",
         "rank": "珍品",
-        "description": "快速恢复大量气血，并略微提升气血上限。",
-        "price": 600,
+        "description": "主修灵气/气血 +240；永久 主修上限 +18（限 5 颗，逐颗递减）。",
+        "price": 710,
         "effect": {
-            "add_hp": 500,
-            "add_max_hp": 10
+            "add_hp": 240,
+            "add_max_hp": 18
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 6,
+        "max_doses": 5
     },
     "1008": {
         "name": "三品聚灵丹",
         "type": "丹药",
         "rank": "珍品",
-        "description": "蕴含精纯灵气，筑基期修士的首选修炼丹药，兼能提升灵力。",
-        "price": 800,
+        "description": "修为 +810；永久 灵气上限 +38（限 5 颗，逐颗递减）。",
+        "price": 2300,
         "effect": {
-            "add_experience": 600,
-            "add_spiritual_power": 20
+            "add_experience": 810,
+            "add_spiritual_power": 38
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 6,
+        "max_doses": 5
     },
     "1009": {
         "name": "三品凝神增益丹",
         "type": "丹药",
         "rank": "珍品",
-        "description": "通用突破辅助丹药，临时提升10%突破成功率，适用于任何境界突破。",
-        "price": 2500,
+        "description": "永久 主修上限 +55、灵气上限 +57、神识 +13（限 5 颗，逐颗递减）；破境成功率 +5%（120 分钟）。",
+        "price": 3000,
         "effect": {
-            "add_max_hp": 30,
-            "add_spiritual_power": 30,
-            "add_mental_power": 30,
-            "add_breakthrough_bonus": 0.1
+            "add_max_hp": 55,
+            "add_spiritual_power": 57,
+            "add_mental_power": 13,
+            "add_breakthrough_bonus": 0.05
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 6,
+        "max_doses": 5
     },
     "1010": {
         "name": "四品玉髓丹",
         "type": "丹药",
         "rank": "珍品",
-        "description": "恢复气血的四品灵丹，药效温和绵长，能提升气血上限。",
-        "price": 1500,
+        "description": "主修灵气/气血 +490；永久 双防 +3、主修上限 +46（限 5 颗，逐颗递减）。",
+        "price": 1800,
         "effect": {
-            "add_hp": 1000,
-            "add_max_hp": 25,
-            "add_defense": 5
+            "add_hp": 490,
+            "add_max_hp": 46,
+            "add_defense": 3
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 6,
+        "max_doses": 5
     },
     "1011": {
         "name": "四品化灵丹",
         "type": "丹药",
         "rank": "珍品",
-        "description": "化灵气为修为，金丹期修士的重要修炼资源，能提升灵力。",
-        "price": 2000,
+        "description": "修为 +2,000；永久 灵气上限 +95、神识 +13（限 5 颗，逐颗递减）。",
+        "price": 5600,
         "effect": {
-            "add_experience": 1500,
-            "add_spiritual_power": 50,
-            "add_mental_power": 30
+            "add_experience": 2000,
+            "add_spiritual_power": 95,
+            "add_mental_power": 13
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 6,
+        "max_doses": 5
     },
     "1012": {
         "name": "四品破境增益丹",
         "type": "丹药",
         "rank": "珍品",
-        "description": "通用突破辅助丹药，临时提升15%突破成功率，适用于任何境界突破。",
-        "price": 6500,
+        "description": "永久 双攻 +2、双防 +5、主修上限 +110、灵气上限 +110、神识 +25（限 5 颗，逐颗递减）；破境成功率 +7%（120 分钟）。",
+        "price": 7700,
         "effect": {
-            "add_max_hp": 60,
-            "add_spiritual_power": 60,
-            "add_mental_power": 60,
-            "add_attack": 10,
-            "add_defense": 8,
-            "add_breakthrough_bonus": 0.15
+            "add_max_hp": 110,
+            "add_spiritual_power": 110,
+            "add_mental_power": 25,
+            "add_attack": 2,
+            "add_defense": 5,
+            "add_breakthrough_bonus": 0.07
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 6,
+        "max_doses": 5
     },
     "1013": {
         "name": "五品紫金丹",
         "type": "丹药",
         "rank": "圣品",
-        "description": "疗伤圣药，可快速恢复重伤并大幅强化体魄。",
-        "price": 5000,
+        "description": "主修灵气/气血 +810；永久 双防 +24、主修上限 +120、灵气上限 +49（限 5 颗，逐颗递减）。",
+        "price": 1600,
         "effect": {
-            "add_hp": 2500,
-            "add_max_hp": 100,
-            "add_defense": 25,
-            "add_spiritual_power": 80
+            "add_hp": 810,
+            "add_max_hp": 120,
+            "add_defense": 24,
+            "add_spiritual_power": 49
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 13,
+        "max_doses": 5
     },
     "1014": {
         "name": "五品凝神丹",
         "type": "丹药",
         "rank": "圣品",
-        "description": "蕴含天地法则，能让修士获得海量修为并大幅提升精神力。",
-        "price": 8000,
+        "description": "修为 +1,400；永久 双攻 +42、灵气上限 +92、神识 +130（限 5 颗，逐颗递减）。",
+        "price": 2600,
         "effect": {
-            "add_experience": 5000,
-            "add_spiritual_power": 150,
-            "add_mental_power": 200,
-            "add_attack": 30
+            "add_experience": 1400,
+            "add_spiritual_power": 92,
+            "add_mental_power": 130,
+            "add_attack": 42
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 13,
+        "max_doses": 5
     },
     "1015": {
         "name": "五品渡劫增益丹",
         "type": "丹药",
         "rank": "圣品",
-        "description": "通用突破辅助丹药，临时提升20%突破成功率，适用于任何境界突破。",
-        "price": 26000,
+        "description": "永久 双攻 +55、双防 +39、主修上限 +230、灵气上限 +120、神识 +130（限 5 颗，逐颗递减）；破境成功率 +10%（120 分钟）。",
+        "price": 8400,
         "effect": {
-            "add_max_hp": 200,
-            "add_spiritual_power": 200,
-            "add_mental_power": 200,
-            "add_attack": 40,
-            "add_defense": 40,
-            "add_breakthrough_bonus": 0.2
+            "add_max_hp": 230,
+            "add_spiritual_power": 120,
+            "add_mental_power": 130,
+            "add_attack": 55,
+            "add_defense": 39,
+            "add_breakthrough_bonus": 0.1
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 13,
+        "max_doses": 5
     },
     "1016": {
         "name": "六品造化丹",
         "type": "丹药",
         "rank": "圣品",
-        "description": "夺天地造化，可令濒死之人起死回生，并大幅增强生命力。",
-        "price": 18000,
+        "description": "主修灵气/气血 +1,900；永久 双防 +58、主修上限 +350、灵气上限 +110、神识 +78（限 5 颗，逐颗递减）。",
+        "price": 5800,
         "effect": {
-            "add_hp": 6000,
-            "add_max_hp": 300,
-            "add_defense": 60,
-            "add_spiritual_power": 180,
-            "add_mental_power": 120
+            "add_hp": 1900,
+            "add_max_hp": 350,
+            "add_defense": 58,
+            "add_spiritual_power": 110,
+            "add_mental_power": 78
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 13,
+        "max_doses": 5
     },
     "1017": {
         "name": "六品天元丹",
         "type": "丹药",
         "rank": "圣品",
-        "description": "汇聚天地元气，化神期修士梦寐以求的修炼至宝，能大幅提升灵力。",
-        "price": 25000,
+        "description": "修为 +4,200；永久 双攻 +110、主修上限 +290、灵气上限 +240、神识 +190（限 5 颗，逐颗递减）。",
+        "price": 8000,
         "effect": {
-            "add_experience": 15000,
-            "add_spiritual_power": 400,
-            "add_mental_power": 300,
-            "add_attack": 80,
-            "add_max_hp": 250
+            "add_experience": 4200,
+            "add_spiritual_power": 240,
+            "add_mental_power": 190,
+            "add_attack": 110,
+            "add_max_hp": 290
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 13,
+        "max_doses": 5
     },
     "1018": {
         "name": "六品破境增益丹",
         "type": "丹药",
         "rank": "圣品",
-        "description": "通用突破辅助丹药，临时提升25%突破成功率，适用于任何境界突破。",
-        "price": 80000,
+        "description": "永久 双攻 +140、双防 +97、主修上限 +580、灵气上限 +310、神识 +320（限 5 颗，逐颗递减）；破境成功率 +12%（120 分钟）。",
+        "price": 26000,
         "effect": {
-            "add_max_hp": 500,
-            "add_spiritual_power": 500,
-            "add_mental_power": 500,
-            "add_attack": 100,
-            "add_defense": 100,
-            "add_breakthrough_bonus": 0.25
+            "add_max_hp": 580,
+            "add_spiritual_power": 310,
+            "add_mental_power": 320,
+            "add_attack": 140,
+            "add_defense": 97,
+            "add_breakthrough_bonus": 0.12
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 13,
+        "max_doses": 5
     },
     "1019": {
         "name": "七品太乙丹",
         "type": "丹药",
         "rank": "帝品",
-        "description": "太乙真人炼制之法，可肉白骨、活死人，专注极致提升气血上限。",
-        "price": 50000,
+        "description": "主修灵气/气血 +8,500；永久 主修上限 +4,000（限 5 颗，逐颗递减）。",
+        "price": 12000,
         "effect": {
-            "add_hp": 15000,
-            "add_max_hp": 2000
+            "add_hp": 8500,
+            "add_max_hp": 4000
         },
-        "shop_weight": 20
+        "shop_weight": 20,
+        "required_level_index": 19,
+        "max_doses": 5
     },
     "1020": {
         "name": "七品金髓丹",
         "type": "丹药",
         "rank": "帝品",
-        "description": "以上古神兽骨髓炼制，能洗筋伐髓，专注极致提升攻击力。",
-        "price": 80000,
+        "description": "修为 +57,000；永久 双攻 +1,400（限 5 颗，逐颗递减）。",
+        "price": 59000,
         "effect": {
-            "add_experience": 40000,
-            "add_attack": 800
+            "add_experience": 57000,
+            "add_attack": 1400
         },
-        "shop_weight": 20
+        "shop_weight": 20,
+        "required_level_index": 19,
+        "max_doses": 5
     },
     "1021": {
         "name": "七品化神增益丹",
         "type": "丹药",
         "rank": "帝品",
-        "description": "通用突破辅助丹药，临时提升30%突破成功率，适用于任何境界突破。",
-        "price": 800000,
+        "description": "永久 灵气上限 +2,700（限 5 颗，逐颗递减）；破境成功率 +15%（120 分钟）。",
+        "price": 190000,
         "effect": {
-            "add_spiritual_power": 3000,
-            "add_breakthrough_bonus": 0.3
+            "add_spiritual_power": 2700,
+            "add_breakthrough_bonus": 0.15
         },
-        "shop_weight": 20
+        "shop_weight": 20,
+        "required_level_index": 19,
+        "max_doses": 5
     },
     "1022": {
         "name": "八品九转丹",
         "type": "丹药",
         "rank": "帝品",
-        "description": "传说中的八品灵丹，九转炼制，专注极致提升防御力。",
-        "price": 150000,
+        "description": "主修灵气/气血 +20,000；永久 双防 +1,200（限 5 颗，逐颗递减）。",
+        "price": 35000,
         "effect": {
-            "add_hp": 35000,
-            "add_defense": 1500
+            "add_hp": 20000,
+            "add_defense": 1200
         },
-        "shop_weight": 20
+        "shop_weight": 20,
+        "required_level_index": 19,
+        "max_doses": 5
     },
     "1023": {
         "name": "八品道元丹",
         "type": "丹药",
         "rank": "帝品",
-        "description": "悟道之丹，合体期修士的无上至宝，专注极致提升精神力。",
-        "price": 250000,
+        "description": "修为 +140,000；永久 神识 +3,300（限 5 颗，逐颗递减）。",
+        "price": 150000,
         "effect": {
-            "add_experience": 100000,
-            "add_mental_power": 5000
+            "add_experience": 140000,
+            "add_mental_power": 3300
         },
-        "shop_weight": 20
+        "shop_weight": 20,
+        "required_level_index": 19,
+        "max_doses": 5
     },
     "1024": {
         "name": "八品破虚增益丹",
         "type": "丹药",
         "rank": "帝品",
-        "description": "通用突破辅助丹药，临时提升35%突破成功率，适用于任何境界突破。",
-        "price": 850000,
+        "description": "永久 双攻 +1,700、双防 +790、主修上限 +6,000、灵气上限 +5,500、神识 +3,900（限 5 颗，逐颗递减）；破境成功率 +17%（120 分钟）。",
+        "price": 200000,
         "effect": {
-            "add_max_hp": 3000,
-            "add_spiritual_power": 6000,
-            "add_mental_power": 6000,
-            "add_attack": 1000,
-            "add_defense": 1000,
-            "add_breakthrough_bonus": 0.35
+            "add_max_hp": 6000,
+            "add_spiritual_power": 5500,
+            "add_mental_power": 3900,
+            "add_attack": 1700,
+            "add_defense": 790,
+            "add_breakthrough_bonus": 0.17
         },
-        "shop_weight": 20
+        "shop_weight": 20,
+        "required_level_index": 19,
+        "max_doses": 5
     },
     "1025": {
         "name": "九品还魂丹",
         "type": "丹药",
         "rank": "神品",
-        "description": "九转还魂，生死人肉白骨的无上神药，可起死回生。",
-        "price": 500000,
+        "description": "主修灵气/气血 +220,000；永久 主修上限 +41,000（限 5 颗，逐颗递减）。",
+        "price": 92000,
         "effect": {
-            "add_hp": 99999,
-            "add_max_hp": 5000
+            "add_hp": 220000,
+            "add_max_hp": 41000
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 25,
+        "max_doses": 5
     },
     "1026": {
         "name": "九品成圣丹",
         "type": "丹药",
         "rank": "神品",
-        "description": "天地至宝，服之可证道成圣，领悟天地法则。",
-        "price": 888888,
+        "description": "修为 +1,500,000；永久 灵气上限 +42,000、神识 +30,000（限 5 颗，逐颗递减）。",
+        "price": 380000,
         "effect": {
-            "add_experience": 300000,
-            "add_spiritual_power": 10000,
-            "add_mental_power": 10000
+            "add_experience": 1500000,
+            "add_spiritual_power": 42000,
+            "add_mental_power": 30000
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 25,
+        "max_doses": 5
     },
     "1027": {
         "name": "九品破劫增益丹",
         "type": "丹药",
         "rank": "神品",
-        "description": "通用突破辅助丹药，临时提升50%突破成功率，适用于任何境界突破，逆天改命。",
-        "price": 2800000,
+        "description": "永久 双攻 +20,000、双防 +14,000、主修上限 +66,000、灵气上限 +62,000、神识 +45,000（限 5 颗，逐颗递减）；破境成功率 +20%（120 分钟）。",
+        "price": 510000,
         "effect": {
-            "add_max_hp": 8000,
-            "add_spiritual_power": 15000,
-            "add_mental_power": 15000,
-            "add_attack": 2000,
-            "add_defense": 2000,
-            "add_breakthrough_bonus": 0.5
+            "add_max_hp": 66000,
+            "add_spiritual_power": 62000,
+            "add_mental_power": 45000,
+            "add_attack": 20000,
+            "add_defense": 14000,
+            "add_breakthrough_bonus": 0.2
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 25,
+        "max_doses": 5
     },
     "1028": {
         "name": "大力丸",
         "type": "丹药",
         "rank": "凡品",
-        "description": "凡人所制的丹丸，据说能临时增长力气，但药劲粗糙，会损伤筋骨。",
-        "price": 30,
+        "description": "主修灵气/气血 -66；永久 双攻 +7、双防 -4（限 5 颗，逐颗递减）。",
+        "price": 110,
         "effect": {
-            "add_attack": 25,
-            "add_defense": -10,
-            "add_hp": -50
+            "add_attack": 7,
+            "add_defense": -4,
+            "add_hp": -66
         },
-        "shop_weight": 1000
+        "shop_weight": 1000,
+        "required_level_index": 0,
+        "max_doses": 5
     },
     "1029": {
         "name": "辟谷丹",
         "type": "丹药",
         "rank": "凡品",
-        "description": "服用后可七日不饥，但会使气机收敛，稍减战力。",
-        "price": 50,
+        "description": "修为 +440；永久 双攻 -1、双防 +2（限 5 颗，逐颗递减）。",
+        "price": 420,
         "effect": {
-            "add_experience": 120,
-            "add_attack": -5,
-            "add_defense": 5
+            "add_experience": 440,
+            "add_attack": -1,
+            "add_defense": 2
         },
-        "shop_weight": 1000
+        "shop_weight": 1000,
+        "required_level_index": 0,
+        "max_doses": 5
     },
     "1030": {
         "name": "解毒丹",
         "type": "丹药",
         "rank": "珍品",
-        "description": "解百毒，是探索险地的必备丹药，但药力猛烈，服用后会暂时虚弱。",
-        "price": 500,
+        "description": "主修灵气/气血 +150；永久 双攻 -2、双防 +9、灵气上限 -57（限 5 颗，逐颗递减）。",
+        "price": 590,
         "effect": {
-            "add_hp": 300,
-            "add_defense": 15,
-            "add_attack": -10,
-            "add_spiritual_power": -30
+            "add_hp": 150,
+            "add_defense": 9,
+            "add_attack": -2,
+            "add_spiritual_power": -57
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 6,
+        "max_doses": 5
     },
     "1031": {
         "name": "清心丹",
         "type": "丹药",
         "rank": "珍品",
-        "description": "以幽魂草炼制，可清心凝神，适合闭关前服用，但会削弱肉身力量。",
-        "price": 1200,
+        "description": "修为 +1,100；永久 双攻 -3、灵气上限 +110、神识 +51（限 5 颗，逐颗递减）。",
+        "price": 3100,
         "effect": {
-            "add_experience": 800,
-            "add_mental_power": 120,
-            "add_spiritual_power": 60,
-            "add_attack": -15
+            "add_experience": 1100,
+            "add_mental_power": 51,
+            "add_spiritual_power": 110,
+            "add_attack": -3
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 6,
+        "max_doses": 5
     },
     "1032": {
-        "name": "血煞丹",
+        "name": "血煞淬体丹",
         "type": "丹药",
         "rank": "珍品",
-        "description": "魔核碎片调和而成，能迅速提升杀伤力，却会侵蚀神魂与防御。",
-        "price": 1800,
+        "description": "永久 双攻 +21、双防 -14、主修上限 +150、神识 -17（限 5 颗，逐颗递减）。",
+        "price": 2100,
         "effect": {
-            "add_attack": 120,
-            "add_max_hp": 80,
-            "add_defense": -25,
-            "add_mental_power": -40
+            "add_attack": 21,
+            "add_max_hp": 150,
+            "add_defense": -14,
+            "add_mental_power": -17
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 6,
+        "max_doses": 5
     },
     "1033": {
         "name": "焚天逆命增益丹",
         "type": "丹药",
         "rank": "圣品",
-        "description": "通用突破辅助丹药，临时提升18%突破成功率，但有副作用：灼烧经脉损失气血与灵石。",
-        "price": 120000,
+        "description": "修为 +17,000；主修灵气/气血 -260；永久 主修上限 +460、灵气上限 +490（限 5 颗，逐颗递减）；破境成功率 +9%（120 分钟）；需灵石药引 8,600。",
+        "price": 39000,
         "effect": {
-            "add_experience": 60000,
-            "add_max_hp": 400,
-            "add_spiritual_power": 800,
-            "add_breakthrough_bonus": 0.18,
-            "add_hp": -800,
-            "add_gold": -20000
+            "add_experience": 17000,
+            "add_max_hp": 460,
+            "add_spiritual_power": 490,
+            "add_breakthrough_bonus": 0.09,
+            "add_hp": -260,
+            "add_gold": -8600
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 13,
+        "max_doses": 5
     },
     "2001": {
         "name": "精铁",
@@ -554,11 +614,12 @@
         "subtype": "武器",
         "rank": "凡品",
         "description": "由精铁打造的利剑，是修士入门的常用法器。",
-        "price": 800,
+        "price": 320,
         "equip_effects": {
-            "attack": 8
+            "attack": 10
         },
-        "shop_weight": 1000
+        "shop_weight": 1000,
+        "required_level_index": 0
     },
     "3002": {
         "name": "玄铁甲",
@@ -566,11 +627,13 @@
         "subtype": "防具",
         "rank": "凡品",
         "description": "由玄铁编织的内甲，能提供基础的防护。",
-        "price": 800,
+        "price": 320,
         "equip_effects": {
-            "defense": 10
+            "defense": 6,
+            "max_hp": 82
         },
-        "shop_weight": 1000
+        "shop_weight": 1000,
+        "required_level_index": 0
     },
     "3003": {
         "name": "烈阳刀",
@@ -578,11 +641,12 @@
         "subtype": "武器",
         "rank": "珍品",
         "description": "刀身赤红，挥舞间似有烈阳之威。",
-        "price": 4000,
+        "price": 6700,
         "equip_effects": {
-            "attack": 25
+            "attack": 66
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 10
     },
     "3004": {
         "name": "月华袍",
@@ -590,12 +654,13 @@
         "subtype": "防具",
         "rank": "珍品",
         "description": "以月光精华织成，轻盈且防御力不俗。",
-        "price": 4000,
+        "price": 6700,
         "equip_effects": {
-            "defense": 22,
-            "max_hp": 50
+            "defense": 46,
+            "max_hp": 200
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 10
     },
     "3005": {
         "name": "弑神枪",
@@ -603,11 +668,12 @@
         "subtype": "武器",
         "rank": "帝品",
         "description": "传说中的禁忌法器，枪出如龙，有弑神之威。",
-        "price": 9999999,
+        "price": 220000,
         "equip_effects": {
-            "attack": 500
+            "attack": 8900
         },
-        "shop_weight": 20
+        "shop_weight": 20,
+        "required_level_index": 22
     },
     "3006": {
         "name": "镇魂幡",
@@ -615,12 +681,13 @@
         "subtype": "饰品",
         "rank": "圣品",
         "description": "以幽魂草和千年玄铁炼制，对鬼魅有天然的克制之力。",
-        "price": 500000,
+        "price": 83000,
         "equip_effects": {
-            "attack": 100,
-            "defense": 50
+            "attack": 420,
+            "defense": 220
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 16
     },
     "3007": {
         "name": "寒霜剑",
@@ -628,11 +695,12 @@
         "subtype": "武器",
         "rank": "圣品",
         "description": "剑身由玄冰之核打造，挥舞时可冰封百里。",
-        "price": 600000,
+        "price": 83000,
         "equip_effects": {
-            "attack": 250
+            "attack": 740
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 16
     },
     "3008": {
         "name": "泰坦之铠",
@@ -640,12 +708,13 @@
         "subtype": "防具",
         "rank": "圣品",
         "description": "以上古机关术打造的重甲，坚不可摧。",
-        "price": 750000,
+        "price": 83000,
         "equip_effects": {
-            "defense": 300,
-            "max_hp": 200
+            "defense": 500,
+            "max_hp": 1500
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 16
     },
     "3009": {
         "name": "妖精之弓",
@@ -653,11 +722,12 @@
         "subtype": "武器",
         "rank": "圣品",
         "description": "以月光粉尘和神木打造，箭矢能追踪敌人。",
-        "price": 550000,
+        "price": 83000,
         "equip_effects": {
-            "attack": 220
+            "attack": 740
         },
-        "shop_weight": 100
+        "shop_weight": 100,
+        "required_level_index": 16
     },
     "3010": {
         "name": "戮仙剑阵",
@@ -665,92 +735,173 @@
         "subtype": "饰品",
         "rank": "帝品",
         "description": "四把神剑组成的无上剑阵，非天道圣人不可挡。",
-        "price": 8888888,
+        "price": 220000,
         "equip_effects": {
-            "attack": 800,
-            "defense": 200
+            "attack": 5100,
+            "defense": 2600
         },
-        "shop_weight": 20
+        "shop_weight": 20,
+        "required_level_index": 22
     },
     "4001": {
         "name": "长春功残篇",
         "type": "功法",
         "rank": "凡品",
         "description": "一部基础的吐纳法门，修炼后可延年益寿。",
-        "price": 1000,
-        "shop_weight": 1000
+        "price": 960,
+        "shop_weight": 1000,
+        "required_level_index": 0,
+        "exp_multiplier": 0.05,
+        "magic_damage": 4,
+        "physical_damage": 4,
+        "magic_defense": 1,
+        "physical_defense": 1,
+        "spiritual_qi": 41,
+        "blood_qi": 49
     },
     "4002": {
         "name": "焚天诀上卷",
         "type": "功法",
         "rank": "圣品",
         "description": "传说中可焚尽万物的无上功法，此为上卷。",
-        "price": 888888,
-        "shop_weight": 100
+        "price": 170000,
+        "shop_weight": 100,
+        "required_level_index": 16,
+        "exp_multiplier": 0.2,
+        "magic_damage": 250,
+        "physical_damage": 250,
+        "magic_defense": 87,
+        "physical_defense": 87,
+        "spiritual_qi": 810,
+        "blood_qi": 900
     },
     "4003": {
         "name": "他化自在大法",
         "type": "功法",
         "rank": "帝品",
         "description": "无上秘法，可演化万物，神秘莫测。",
-        "price": 9999999,
-        "shop_weight": 20
+        "price": 580000,
+        "shop_weight": 20,
+        "required_level_index": 22,
+        "exp_multiplier": 0.3,
+        "magic_damage": 3100,
+        "physical_damage": 3100,
+        "magic_defense": 1000,
+        "physical_defense": 1000,
+        "spiritual_qi": 9600,
+        "blood_qi": 10000
     },
     "4004": {
         "name": "不动明王经",
         "type": "功法",
         "rank": "珍品",
         "description": "佛门无上炼体功法，修炼后肉身坚不可摧。",
-        "price": 10000,
-        "shop_weight": 100
+        "price": 24000,
+        "shop_weight": 100,
+        "required_level_index": 10,
+        "exp_multiplier": 0.1,
+        "magic_damage": 22,
+        "physical_damage": 22,
+        "magic_defense": 8,
+        "physical_defense": 8,
+        "spiritual_qi": 95,
+        "blood_qi": 120
     },
     "4005": {
         "name": "御风诀",
         "type": "功法",
         "rank": "凡品",
         "description": "修炼后身轻如燕，提升移动速度（暂无实际效果）。",
-        "price": 1200,
-        "shop_weight": 1000
+        "price": 960,
+        "shop_weight": 1000,
+        "required_level_index": 0,
+        "exp_multiplier": 0.05,
+        "magic_damage": 4,
+        "physical_damage": 4,
+        "magic_defense": 1,
+        "physical_defense": 1,
+        "spiritual_qi": 41,
+        "blood_qi": 49
     },
     "4006": {
         "name": "龟息功",
         "type": "功法",
         "rank": "凡品",
         "description": "模拟玄龟呼吸，修炼后气息绵长，提升耐力（暂无实际效果）。",
-        "price": 900,
-        "shop_weight": 1000
+        "price": 960,
+        "shop_weight": 1000,
+        "required_level_index": 0,
+        "exp_multiplier": 0.05,
+        "magic_damage": 4,
+        "physical_damage": 4,
+        "magic_defense": 1,
+        "physical_defense": 1,
+        "spiritual_qi": 41,
+        "blood_qi": 49
     },
     "4007": {
         "name": "北冥神功",
         "type": "功法",
         "rank": "珍品",
         "description": "能吸取他人修为化为己用，霸道无比（暂无实际效果）。",
-        "price": 25000,
-        "shop_weight": 100
+        "price": 24000,
+        "shop_weight": 100,
+        "required_level_index": 10,
+        "exp_multiplier": 0.1,
+        "magic_damage": 22,
+        "physical_damage": 22,
+        "magic_defense": 8,
+        "physical_defense": 8,
+        "spiritual_qi": 95,
+        "blood_qi": 120
     },
     "4008": {
         "name": "九阳神功",
         "type": "功法",
         "rank": "珍品",
         "description": "至刚至阳的内功心法，百毒不侵。",
-        "price": 22000,
-        "shop_weight": 100
+        "price": 24000,
+        "shop_weight": 100,
+        "required_level_index": 10,
+        "exp_multiplier": 0.1,
+        "magic_damage": 22,
+        "physical_damage": 22,
+        "magic_defense": 8,
+        "physical_defense": 8,
+        "spiritual_qi": 95,
+        "blood_qi": 120
     },
     "4009": {
         "name": "道经",
         "type": "功法",
         "rank": "帝品",
         "description": "阐述了天地至理的无上经文，为万法之源。",
-        "price": 7777777,
-        "shop_weight": 20
+        "price": 580000,
+        "shop_weight": 20,
+        "required_level_index": 22,
+        "exp_multiplier": 0.3,
+        "magic_damage": 3100,
+        "physical_damage": 3100,
+        "magic_defense": 1000,
+        "physical_defense": 1000,
+        "spiritual_qi": 9600,
+        "blood_qi": 10000
     },
     "4010": {
         "name": "吞天魔功",
         "type": "功法",
         "rank": "帝品",
         "description": "魔道无上功法，吞噬万物本源，禁忌的存在。",
-        "price": 6666666,
-        "shop_weight": 20
+        "price": 580000,
+        "shop_weight": 20,
+        "required_level_index": 22,
+        "exp_multiplier": 0.3,
+        "magic_damage": 3100,
+        "physical_damage": 3100,
+        "magic_defense": 1000,
+        "physical_defense": 1000,
+        "spiritual_qi": 9600,
+        "blood_qi": 10000
     },
     "5001": {
         "name": "青灵草种",
@@ -895,5 +1046,75 @@
         "description": "九叶仙芝在仙土中孕育出的无上灵宝，服用可获海量修为并强效助破境。",
         "price": 6500,
         "shop_weight": 0
+    },
+    "3011": {
+        "name": "赤霞法衣",
+        "type": "法器",
+        "subtype": "防具",
+        "rank": "天品",
+        "description": "赤霞云锦织就的法衣，能卸去大半法术冲击。",
+        "price": 35000,
+        "equip_effects": {
+            "defense": 140,
+            "max_hp": 480
+        },
+        "shop_weight": 20,
+        "required_level_index": 13
+    },
+    "3012": {
+        "name": "玄武宝甲",
+        "type": "法器",
+        "subtype": "防具",
+        "rank": "帝品",
+        "description": "以玄武背甲熔铸的重甲，坚不可摧。",
+        "price": 220000,
+        "equip_effects": {
+            "defense": 6100,
+            "max_hp": 17000
+        },
+        "shop_weight": 20,
+        "required_level_index": 22
+    },
+    "3013": {
+        "name": "九天霓裳",
+        "type": "法器",
+        "subtype": "防具",
+        "rank": "道品",
+        "description": "九天霓光凝成的仙衣，万法难侵。",
+        "price": 560000,
+        "equip_effects": {
+            "defense": 69000,
+            "max_hp": 190000
+        },
+        "shop_weight": 20,
+        "required_level_index": 28
+    },
+    "3014": {
+        "name": "太虚仙衣",
+        "type": "法器",
+        "subtype": "防具",
+        "rank": "仙品",
+        "description": "太虚之气织成的仙衣，可化解天劫余威。",
+        "price": 1300000,
+        "equip_effects": {
+            "defense": 380000,
+            "max_hp": 1100000
+        },
+        "shop_weight": 20,
+        "required_level_index": 32
+    },
+    "3015": {
+        "name": "混元道袍",
+        "type": "法器",
+        "subtype": "防具",
+        "rank": "混元先天",
+        "description": "混元一气所化的道袍，诸天万法不近其身。",
+        "price": 3000000,
+        "equip_effects": {
+            "defense": 1300000,
+            "max_hp": 3800000
+        },
+        "shop_weight": 20,
+        "required_level_index": 35
     }
 }

@@ -28,7 +28,7 @@ from .managers.spirit_farm_manager import SpiritFarmManager
 from .webui import CultivationAdminAPI
 
 PLUGIN_NAME = "astrbot_plugin_cultivation"
-PLUGIN_VERSION = "1.2.0"
+PLUGIN_VERSION = "1.3.0"
 
 
 class CultivationPlugin(Star):
@@ -69,12 +69,12 @@ class CultivationPlugin(Star):
             self.cultivation_mgr,
         )
         self.farm_mgr = SpiritFarmManager(
-            self.db, self.config_manager, self.settings, self.ring_mgr
+            self.db, self.config_manager, self.settings, self.ring_mgr, self.cultivation_mgr
         )
         self.combat_mgr = CombatManager(
-            self.db, self.config_manager, self.equipment_mgr, self.pill_mgr
+            self.db, self.config_manager, self.equipment_mgr, self.pill_mgr, self.cultivation_mgr
         )
-        self.dual_mgr = DualCultivationManager(self.db, self.config_manager)
+        self.dual_mgr = DualCultivationManager(self.db, self.config_manager, self.cultivation_mgr)
         self.ranking_mgr = RankingManager(
             self.db, self.config_manager, self.equipment_mgr, self.pill_mgr
         )
@@ -160,6 +160,11 @@ class CultivationPlugin(Star):
     @filter.command("修仙重开")
     async def cmd_rebirth(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.player_h.handle_rebirth(event)):
+            yield r
+
+    @filter.command("修仙飞升")
+    async def cmd_ascend(self, event: AstrMessageEvent):
+        async for r in self._guard(event, self.player_h.handle_ascend(event)):
             yield r
 
     @filter.command("修仙突破信息")
@@ -385,6 +390,11 @@ class CultivationPlugin(Star):
     @filter.command("修仙决斗")
     async def cmd_duel(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.gameplay_h.handle_duel(event)):
+            yield r
+
+    @filter.command("修仙施毒")
+    async def cmd_poison(self, event: AstrMessageEvent):
+        async for r in self._guard(event, self.inventory_h.handle_poison(event)):
             yield r
 
     @filter.command("修仙双修")

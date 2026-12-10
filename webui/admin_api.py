@@ -273,6 +273,7 @@ class CultivationAdminAPI:
                     "power": pl.get_combat_power(eq, mults),
                     "storage_ring": pl.storage_ring,
                     "lifespan": pl.lifespan,
+                    "ascension": int(pl.ascension or 0),
                 }
             )
         return {"items": rows, "total": total, "page": page, "page_size": page_size}
@@ -345,7 +346,9 @@ class CultivationAdminAPI:
         if "gold" in body:
             pl.gold = _int(body["gold"], "灵石", minimum=0)
         if "lifespan" in body:
-            pl.lifespan = _int(body["lifespan"], "寿元", minimum=1, maximum=999999)
+            pl.lifespan = _int(body["lifespan"], "寿元", minimum=0, maximum=999999)
+        if "ascension" in body:
+            pl.ascension = _int(body["ascension"], "飞升转数", minimum=0, maximum=99)
         if "level_up_rate" in body:
             pl.level_up_rate = _int(body["level_up_rate"], "破境保底", minimum=0, maximum=45)
         if "has_resurrection_pill" in body:

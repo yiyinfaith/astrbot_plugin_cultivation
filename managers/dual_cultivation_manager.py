@@ -3,19 +3,32 @@
 from __future__ import annotations
 
 import time
-from typing import Tuple
+from typing import TYPE_CHECKING, Optional, Tuple
 
 from ..config_manager import ConfigManager
 from ..data.database import DataBase
 from ..utils.common import format_duration
 
+if TYPE_CHECKING:
+    from ..core.cultivation_manager import CultivationManager
+
 
 class DualCultivationManager:
     COOLDOWN_SECONDS = 6 * 3600
+    REWARD_MINUTES = 120  # 双方各按自身境界获得 120 分钟闭关修为
 
-    def __init__(self, db: DataBase, config_manager: ConfigManager):
+    def __init__(
+        self,
+        db: DataBase,
+        config_manager: ConfigManager,
+        cultivation_mgr: Optional["CultivationManager"] = None,
+    ):
+        from ..core.cultivation_manager import CultivationManager
+        from ..core.game_settings import GameSettings
+
         self.db = db
         self.config_manager = config_manager
+        self.cultivation_mgr = cultivation_mgr or CultivationManager(config_manager, GameSettings.from_config({}))
 
     async def send_request(self, from_id: str, target_id: str) -> Tuple[bool, str]:
         if str(from_id) == str(target_id):
@@ -61,10 +74,11 @@ class DualCultivationManager:
                 await self.db.delete_dual_request(req["id"])
                 return False, "你正在双修冷却中，暂无法接受。"
 
-            avg_level = (p1.level_index + p2.level_index) / 2.0
-            exp_gain = int(800 + avg_level * 450)
-            p1.experience += exp_gain
-            p2.experience += exp_gain
+            cm = self.cultivation_mgr
+            gain1 = cm.exp_for_minutes(p1.level_index, self.REWARD_MINUTES, p1.cultivation_type)
+            gain2 = cm.exp_for_minutes(p2.level_index, self.REWARD_MINUTES, p2.cultivation_type)
+            p1.experience += gain1
+            p2.experience += gain2
 
             await self.db.update_player(p1)
             await self.db.update_player(p2)
@@ -77,7 +91,7 @@ class DualCultivationManager:
                 (
                     f"💞 【阴阳调和 · 双修圆满】\n"
                     f"【{p1.user_name}】与【{p2.user_name}】共参大道，灵气交融！\n"
-                    f"双方各自获得修为 +{exp_gain:,}！"
+                    f"【{p1.user_name}】修为 +{gain1:,}｜【{p2.user_name}】修为 +{gain2:,}（各按自身境界折算 2 小时闭关）"
                 ),
             )
 
