@@ -131,9 +131,20 @@ class PillManager:
 
     # ------------------------------------------------------------------ 临时效果
     def prune_expired_effects(self, player: Player, now: Optional[int] = None) -> List[Dict[str, Any]]:
+        """清理过期效果并返回仍生效的效果。
+        闭关期间过期的修炼加速效果会暂留到出关结算，保证这段加速照常计入修为。"""
         ts = int(now if now is not None else time.time())
-        active = [eff for eff in player.get_active_pill_effects() if int(eff.get("expires_at", 0)) > ts]
-        player.set_active_pill_effects(active)
+        keep_from = int(player.cultivation_start_time or 0)
+        stored: List[Dict[str, Any]] = []
+        active: List[Dict[str, Any]] = []
+        for eff in player.get_active_pill_effects():
+            exp_at = int(eff.get("expires_at", 0))
+            if exp_at > ts:
+                stored.append(eff)
+                active.append(eff)
+            elif keep_from > 0 and eff.get("type") == "exp_mult" and exp_at > keep_from:
+                stored.append(eff)
+        player.set_active_pill_effects(stored)
         return active
 
     @staticmethod
@@ -197,16 +208,18 @@ class PillManager:
     ) -> bool:
         """添加限时效果；同名同类效果只刷新持续时间，返回是否为刷新。"""
         now = int(time.time())
-        active = self.prune_expired_effects(player, now)
+        self.prune_expired_effects(player, now)
+        effects = player.get_active_pill_effects()
         dur_sec = max(60, int(duration_minutes) * 60)
-        for eff in active:
-            if eff.get("name") == pill_name and eff.get("type") == eff_type:
+        for eff in effects:
+            # 只刷新仍在生效的同名效果；已过期（闭关暂留）的不续接，避免把断档期也算作加速
+            if eff.get("name") == pill_name and eff.get("type") == eff_type and int(eff.get("expires_at", 0)) > now:
                 eff["value"] = float(value)
                 eff["started_at"] = min(int(eff.get("started_at", now)), now)
                 eff["expires_at"] = now + dur_sec
-                player.set_active_pill_effects(active)
+                player.set_active_pill_effects(effects)
                 return True
-        active.append(
+        effects.append(
             {
                 "name": pill_name,
                 "type": eff_type,
@@ -215,7 +228,7 @@ class PillManager:
                 "expires_at": now + dur_sec,
             }
         )
-        player.set_active_pill_effects(active)
+        player.set_active_pill_effects(effects)
         return False
 
     def _apply_stat_multipliers(self, player: Player, pill: Dict[str, Any], dur_min: int) -> List[str]:

@@ -287,6 +287,10 @@ class SpiritFarmManager:
             have = self.ring_manager.get_item_count(player, seed_name)
             if have <= 0:
                 return False, f"背包中没有【{seed_name}】，请先发送「修仙购买 {seed_name}」购买。"
+            req_lv = int(seed.get("required_level", 0))
+            if player.level_index < req_lv:
+                need = self.config_manager.get_level_name(req_lv, player.cultivation_type)
+                return False, f"种植【{seed_name}】需要达到【{need}】境界。"
 
             profile = await self.db.get_or_create_farm_profile(user_id, self.initial_plots)
             plots = await self.db.get_farm_plots(user_id)

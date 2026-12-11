@@ -78,7 +78,8 @@ class PlayerHandlers:
     async def handle_register(self, event):
         uid = str(event.get_sender_id())
         ctype = "灵修"
-        sender_name = getattr(event, "get_sender_name", lambda: "")() or f"修士{uid[-4:]}"
+        # 道号与「修仙改名」同样限 12 字，过长的昵称截断
+        sender_name = (getattr(event, "get_sender_name", lambda: "")() or "").strip()[:12] or f"修士{uid[-4:]}"
 
         async with self.p.db.transaction():
             existing = await self.p.db.get_player(uid)

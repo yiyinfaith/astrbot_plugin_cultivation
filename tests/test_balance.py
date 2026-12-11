@@ -307,6 +307,38 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
         r = await run_cmd(self.plugin.cmd_storage_ring(FakeEvent("sa1", "修仙背包 兵器")))
         self.assertIn("修仙出售 全部兵器", r[0])
 
+    async def test_review_fixes_pill_overlap_seed_level_and_name(self):
+        # 1. 闭关期间过期的修炼加速效果，即使中途服了别的丹被清理，出关仍按重叠时长计入
+        p = await self._new("rv1")
+        now = int(time.time())
+        p.cultivation_start_time = now - 3 * 3600
+        p.set_active_pill_effects([{
+            "name": "测试聚气丹", "type": "exp_mult", "value": 1.5,
+            "started_at": now - 3 * 3600, "expires_at": now - 2 * 3600,
+        }])
+        pm = self.plugin.pill_mgr
+        pm._add_temp_effect(p, "测试战丹", "physical_damage", 1.2, 60)
+        self.assertEqual(pm.get_active_multipliers(p)["exp"], 1.0)  # 已过期，不算当前增益
+        mult = pm.get_cultivation_overlap_multiplier(p, now - 3 * 3600, now)
+        self.assertAlmostEqual(mult, 1.0 + 0.5 / 3, places=2)
+        # 不在闭关时，过期效果照常清理
+        p.cultivation_start_time = 0
+        pm.prune_expired_effects(p, now)
+        self.assertFalse(any(e["type"] == "exp_mult" for e in p.get_active_pill_effects()))
+
+        # 2. 种子的种植境界要求在播种时也生效（例如别人赠送的高阶种子）
+        seed = next(s for s in self.cm.farm_config["seeds"] if int(s.get("required_level", 0)) > 0)
+        p = await self.plugin.db.get_player("rv1")
+        self.plugin.ring_mgr.add_item(p, seed["seed_name"], 1)
+        await self.plugin.db.update_player(p)
+        ok, msg = await self.plugin.farm_mgr.plant_seed("rv1", seed["seed_name"], 1)
+        self.assertFalse(ok)
+        self.assertIn("需要达到", msg)
+
+        # 3. 注册时过长的昵称截断到 12 字，与改名规则一致
+        await run_cmd(self.plugin.cmd_register(FakeEvent("rv2", "修仙注册", "一二三四五六七八九十甲乙丙丁")))
+        self.assertEqual((await self.plugin.db.get_player("rv2")).user_name, "一二三四五六七八九十甲乙")
+
     async def test_friendly_hints_for_wrong_input(self):
         await self._new("h1")
         await self._new("h2")
