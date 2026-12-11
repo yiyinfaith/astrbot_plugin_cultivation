@@ -254,7 +254,7 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         f1_after_eat = await self.plugin.db.get_player("f1")
         self.assertGreater(f1_after_eat.level_up_rate, 0)
 
-        ok_sell_locked, sell_locked_msg = await fm.sell_herb("f1", "全部")
+        await run_cmd(self.plugin.cmd_sell_item(FakeEvent("f1", "修仙出售 全部灵草")))
         # 千年青灵草可能还有剩余或全部被锁；无论如何青灵草必须仍保留在背包中
         f1_check = await self.plugin.db.get_player("f1")
         self.assertGreater(f1_check.get_storage_ring_items().get("青灵草", 0), 0)
@@ -263,8 +263,8 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         r_ulk = await run_cmd(self.plugin.cmd_unlock_item(FakeEvent("f1", "修仙解锁 青灵草")))
         self.assertIn("已解锁", r_ulk[0])
         gold_before_sell = f1_check.gold
-        ok_sell, sell_msg = await fm.sell_herb("f1", "全部")
-        self.assertTrue(ok_sell, sell_msg)
+        sell_msg = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("f1", "修仙出售 全部灵草")))
+        self.assertIn("坊市回收", sell_msg[0])
         f1_after_sell = await self.plugin.db.get_player("f1")
         self.assertGreater(f1_after_sell.gold, gold_before_sell)
 
@@ -301,7 +301,7 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.plugin.ring_mgr.add_item(f1_now, "青灵草", 3)
         await self.plugin.db.update_player(f1_now)
         herb_view = await run_cmd(self.plugin.cmd_storage_ring(FakeEvent("f1", "修仙背包 灵草")))
-        self.assertIn("灵草估值", herb_view[0])
+        self.assertIn("修仙出售 全部灵草", herb_view[0])
         gold_before_rec = (await self.plugin.db.get_player("f1")).gold
         sell_eq = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("f1", "修仙出售 青铜剑 1")))
         self.assertIn("坊市回收", sell_eq[0])
@@ -460,11 +460,11 @@ class CultivationCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(ok_eat)
         self.assertEqual((await self.plugin.db.get_player("r1")).level_up_rate, 42)
 
-        # 4. 严格数量校验：丢弃 0 / 出售 -1 必须拒绝且不扣物品
+        # 4. 严格数量校验：出售 0 / 出售 -1 必须拒绝且不扣物品
         p = await self.plugin.db.get_player("r1")
         self.plugin.ring_mgr.add_item(p, "青铜剑", 1)
         await self.plugin.db.update_player(p)
-        r_zero = await run_cmd(self.plugin.cmd_discard(FakeEvent("r1", "修仙丢弃 青铜剑 0")))
+        r_zero = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("r1", "修仙出售 青铜剑 0")))
         self.assertIn("正整数", r_zero[0])
         r_neg = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("r1", "修仙出售 青铜剑 -1")))
         self.assertIn("正整数", r_neg[0])

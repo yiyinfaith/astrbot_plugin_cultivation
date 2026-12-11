@@ -759,39 +759,9 @@ class SpiritFarmManager:
             locked_set = set(profile.locked_items)
             items = player.get_storage_ring_items()
 
-            if herb_query.strip() in ("全部", "所有", "all"):
-                sold_lines: List[str] = []
-                skipped_locked: List[str] = []
-                total_gold = 0
-                for hname in self.config_manager.get_all_herb_names():
-                    qty = items.get(hname, 0)
-                    if qty <= 0:
-                        continue
-                    if hname in locked_set:
-                        skipped_locked.append(hname)
-                        continue
-                    info = self.config_manager.get_herb_info(hname)
-                    if not info:
-                        continue
-                    gain = int(info["sell_price"]) * qty
-                    total_gold += gain
-                    self.ring_manager.remove_item(player, hname, qty)
-                    sold_lines.append(f"{hname}×{qty}({gain:,})")
-                if not sold_lines:
-                    if skipped_locked:
-                        return False, f"背包中所有灵草均已加锁（{'、'.join(skipped_locked)}），可先发「修仙解锁 <名>」后再卖。"
-                    return False, "背包中目前没有可出售的灵草。"
-                player.gold += total_gold
-                await self.db.update_player(player)
-                skip_note = f"\n🔒 已跳过加锁灵草：{'、'.join(skipped_locked)}" if skipped_locked else ""
-                return (
-                    True,
-                    f"💰 【坊市一键卖草】\n售出：{'、'.join(sold_lines)}\n共得灵石 +{total_gold:,}（当前灵石：{player.gold:,}）{skip_note}",
-                )
-
             info = self.config_manager.get_herb_info(herb_query)
             if not info:
-                return False, f"「{herb_query}」不是灵田灵草，若想一键卖出全部灵草请发送「修仙出售 全部」。"
+                return False, f"「{herb_query}」不是灵田灵草，若想一键卖出全部灵草请发送「修仙出售 全部灵草」。"
             hname = info["name"]
             if hname in locked_set:
                 return False, f"【{hname}】已锁定，请先发送「修仙解锁 {hname}」后再出售。"

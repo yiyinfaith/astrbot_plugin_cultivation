@@ -225,7 +225,7 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(self.plugin.pill_mgr.get_active_multipliers(target)["magic_damage"], 1.0)
         self.assertFalse(self.plugin.pill_mgr.has_pill(await self.plugin.db.get_player("x1"), "虚弱丹"))
 
-    async def test_universal_lock_sell_discard_gift(self):
+    async def test_universal_lock_sell_gift(self):
         await self._new("lk1")
         await self._new("lk2")
         p = await self.plugin.db.get_player("lk1")
@@ -238,12 +238,8 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("已锁定", r[0])
         r = await run_cmd(self.plugin.cmd_lock_item(FakeEvent("lk1", "修仙锁定")))
         self.assertIn("炼气丹", r[0])
-        for cmd, text in (
-            (self.plugin.cmd_sell_item, "修仙出售 炼气丹"),
-            (self.plugin.cmd_discard, "修仙丢弃 炼气丹"),
-        ):
-            r = await run_cmd(cmd(FakeEvent("lk1", text)))
-            self.assertIn("已锁定", r[0])
+        r = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("lk1", "修仙出售 炼气丹")))
+        self.assertIn("已锁定", r[0])
         r = await run_cmd(self.plugin.cmd_gift(FakeEvent("lk1", "修仙赠送 炼气丹", at_ids=["lk2"])))
         self.assertIn("已锁定", r[0])
         self.assertEqual((await self.plugin.db.get_player("lk1")).get_pills_inventory()["炼气丹"], 3)
@@ -258,9 +254,47 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
         r = await run_cmd(self.plugin.cmd_gift(FakeEvent("lk1", "修仙赠送 炼气丹 1", at_ids=["lk2"])))
         self.assertIn("赠礼已直接送达", r[0])
         self.assertEqual((await self.plugin.db.get_player("lk2")).get_pills_inventory().get("炼气丹"), 1)
-        r = await run_cmd(self.plugin.cmd_discard(FakeEvent("lk1", "修仙丢弃 炼气丹 1")))
-        self.assertIn("已丢弃", r[0])
-        self.assertNotIn("炼气丹", (await self.plugin.db.get_player("lk1")).get_pills_inventory())
+
+    async def test_sell_all_by_category(self):
+        await self._new("sa1")
+        p = await self.plugin.db.get_player("sa1")
+        self.plugin.pill_mgr.add_pill(p, "炼气丹", 3)
+        self.plugin.ring_mgr.add_item(p, "青灵草", 4)
+        self.plugin.ring_mgr.add_item(p, "千年青灵草", 1)
+        self.plugin.ring_mgr.add_item(p, "青铜剑", 1)
+        await self.plugin.db.update_player(p)
+        gold0 = p.gold
+
+        # 只写「全部」不卖任何东西，只提示分类
+        r = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("sa1", "修仙出售 全部")))
+        self.assertIn("全部灵草", r[0])
+        r = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("sa1", "修仙出售 全部宝贝")))
+        self.assertIn("可选", r[0])
+        self.assertEqual((await self.plugin.db.get_player("sa1")).gold, gold0)
+
+        # 锁定的灵草被跳过，其他灵草全价卖出，别的分类不受影响
+        await run_cmd(self.plugin.cmd_lock_item(FakeEvent("sa1", "修仙锁定 千年青灵草")))
+        r = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("sa1", "修仙出售 全部灵草")))
+        self.assertIn("已跳过锁定：千年青灵草", r[0])
+        after = await self.plugin.db.get_player("sa1")
+        herb_price = int(self.plugin.config_manager.get_herb_info("青灵草")["sell_price"])
+        self.assertEqual(after.gold - gold0, herb_price * 4)
+        items = after.get_storage_ring_items()
+        self.assertNotIn("青灵草", items)
+        self.assertEqual(items.get("千年青灵草"), 1)
+        self.assertEqual(items.get("青铜剑"), 1)
+        self.assertEqual(after.get_pills_inventory().get("炼气丹"), 3)
+
+        # 丹药分类（也支持「全部 丹药」中间带空格）
+        r = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("sa1", "修仙出售 全部 丹药")))
+        self.assertIn("炼气丹 ×3", r[0])
+        self.assertNotIn("炼气丹", (await self.plugin.db.get_player("sa1")).get_pills_inventory())
+        r = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("sa1", "修仙出售 全部丹药")))
+        self.assertIn("没有可出售的丹药", r[0])
+
+        # 背包分类页给出估值与一键卖命令
+        r = await run_cmd(self.plugin.cmd_storage_ring(FakeEvent("sa1", "修仙背包 兵器")))
+        self.assertIn("修仙出售 全部兵器", r[0])
 
     async def test_unified_use_buy_backpack_and_status(self):
         await self._new("us1")

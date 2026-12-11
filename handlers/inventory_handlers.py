@@ -323,7 +323,7 @@ class InventoryHandlers:
                 return
             profile = await self.p.db.get_or_create_farm_profile(uid, self.p.farm_mgr.initial_plots)
             if not profile.locked_items:
-                yield event.plain_result("你还没有锁定任何物品。用法：修仙锁定 <物品名>（锁住后不会被出售、丢弃或赠送）")
+                yield event.plain_result("你还没有锁定任何物品。用法：修仙锁定 <物品名>（锁住后不会被出售或赠送）")
                 return
             ring = player.get_storage_ring_items()
             pills = player.get_pills_inventory()
@@ -361,8 +361,8 @@ class InventoryHandlers:
                         locked.append(name)
                         profile.locked_items = locked
                         await self.p.db.update_farm_profile(profile)
-                        herb_note = "，一键卖草也会跳过它" if self.p.config_manager.get_herb_info(name) else ""
-                        msg = f"🔒 已锁定【{name}】：不会被出售、丢弃或赠送{herb_note}。"
+                        herb_note = "，一键出售也会跳过它" if self.p.config_manager.get_herb_info(name) else ""
+                        msg = f"🔒 已锁定【{name}】：不会被出售或赠送{herb_note}。"
                 elif name not in locked:
                     msg = f"【{name}】并未锁定。"
                 else:
@@ -450,25 +450,31 @@ class InventoryHandlers:
                 yield event.plain_result(f"{title}\n背包里没有{'该类' if filt in self.BAG_CATEGORIES else '匹配'}物品。")
                 return
             lines = [title]
-            total_val = 0
             for cat, name, cnt in entries:
                 herb = cm.get_herb_info(name)
                 if herb:
-                    total_val += int(herb["sell_price"]) * cnt
                     bt = f"｜破境+{herb['breakthrough_bonus']}%" if herb["breakthrough_bonus"] else ""
                     lines.append(f"• {mark(name)} ×{cnt}｜卖 {herb['sell_price']:,}/株｜吃 +{herb['eat_exp']:,} 修为{bt}")
                 else:
                     lines.append(f"• {mark(name)} ×{cnt}（{cat}）")
-            if total_val:
-                lines.append(f"灵草估值：{total_val:,} 灵石（「修仙出售 全部」一键卖出未锁定灵草）")
+            if filt in self.BAG_CATEGORIES:
+                val = sum(self._sell_unit_price(n) * c for _, n, c in entries if n not in locked)
+                if val:
+                    lines.append(f"回收估值：{val:,} 灵石（「修仙出售 全部{filt}」一键卖出，锁定的不卖）")
             lines.append("操作：修仙使用 <名> [数]｜修仙出售 <名> [数]｜修仙锁定 <名>｜修仙物品信息 <名>")
             yield event.plain_result("\n".join(lines))
             return
 
         by_cat: Dict[str, List[str]] = {}
+        cat_val: Dict[str, int] = {}
         for cat, name, cnt in entries:
             by_cat.setdefault(cat, []).append(f"{mark(name)} ×{cnt}")
-        grouped = [f"【{cat}】" + "、".join(vals) for cat, vals in by_cat.items()]
+            if name not in locked:
+                cat_val[cat] = cat_val.get(cat, 0) + self._sell_unit_price(name) * cnt
+        grouped = [
+            f"【{cat}】" + "、".join(vals) + (f"（可回收 {cat_val[cat]:,} 灵石）" if cat_val.get(cat) else "")
+            for cat, vals in by_cat.items()
+        ]
 
         techs = player.get_techniques_list()
         worn = [
@@ -486,49 +492,35 @@ class InventoryHandlers:
             self._next_bag_hint(player),
             "筛选：修仙背包 <分类|关键词>（分类：丹药/灵草/种子/兵器/装备/功法/材料/背包）",
             "操作：修仙使用 <名> [数]｜修仙卸下 <部位|名>｜修仙出售 <名> [数]｜修仙锁定 <名>｜修仙赠送 @道友 <名> [数]",
+            "一键出售：修仙出售 全部<分类>（如 全部灵草、全部材料，锁定的不卖）",
         ]
         yield event.plain_result("\n".join(lines))
-
-    async def handle_discard(self, event):
-        uid = str(event.get_sender_id())
-        args = get_command_args(event)
-        if not args:
-            yield event.plain_result("用法：修仙丢弃 <物品名> [数量]")
-            return
-        cnt = parse_strict_positive_int(args[1] if len(args) > 1 else None, default=1, max_val=9999)
-        if cnt is None:
-            yield event.plain_result("丢弃数量必须为 1~9999 之间的正整数。")
-            return
-        name = args[0]
-        async with self.p.db.transaction():
-            player = await self.p.db.get_player(uid)
-            if not player:
-                msg = "请先发送「修仙注册」踏入仙途。"
-            elif name in await self._locked_set(uid):
-                msg = f"【{name}】已锁定，无法丢弃。如需丢弃请先「修仙解锁 {name}」。"
-            else:
-                if self.p.config_manager.is_pill(name):
-                    ok, msg = self.p.pill_mgr.remove_pill(player, name, cnt)
-                else:
-                    ok, msg = self.p.ring_mgr.remove_item(player, name, cnt)
-                    if not ok and not self.p.ring_mgr.has_item(player, name, 1):
-                        msg = self._worn_hint(player, name) or msg
-                if ok:
-                    await self.p.db.update_player(player)
-                    msg = f"🗑️ 已丢弃【{name}】x{cnt}。"
-        yield event.plain_result(msg)
 
     async def handle_sell_item(self, event):
         """出售任意物品：灵草按坊市全价，种子按种子铺价 5 折，丹药与其余物品按参考价 5 折；锁定物品不卖。"""
         uid = str(event.get_sender_id())
         args = get_command_args(event)
         if not args:
-            yield event.plain_result("用法：修仙出售 <物品名> [数量]（灵草全价，丹药、装备、功法、材料、种子按 5 折回收）")
+            yield event.plain_result(
+                "用法：修仙出售 <物品名> [数量]，或「修仙出售 全部<分类>」一键卖出该类未锁定物品\n"
+                f"分类：{self._sell_all_names()}"
+            )
             return
-        item_name = args[0]
+        item_name = args[0].strip()
         raw_cnt = args[1] if len(args) > 1 else None
 
-        if self.p.config_manager.get_herb_info(item_name) or item_name.lower() in ("全部", "所有", "all"):
+        if item_name.startswith("全部"):
+            cat = item_name[2:].strip() or (args[1].strip() if len(args) > 1 else "")
+            if cat not in self.BAG_CATEGORIES:
+                yield event.plain_result(
+                    f"请写明要一键出售的种类，例如「修仙出售 全部灵草」。\n可选：{self._sell_all_names()}\n"
+                    "已锁定的物品会自动跳过，穿戴中的装备不会被卖。"
+                )
+                return
+            yield event.plain_result(await self._sell_all_category(uid, cat))
+            return
+
+        if self.p.config_manager.get_herb_info(item_name):
             cnt_opt = parse_strict_positive_int(raw_cnt, default=None, max_val=9999)
             if raw_cnt is not None and cnt_opt is None:
                 yield event.plain_result("出售数量必须为 1~9999 之间的正整数。")
@@ -573,6 +565,53 @@ class InventoryHandlers:
                         f"当前灵石：{player.gold:,}"
                     )
         yield event.plain_result(reply)
+
+    def _sell_all_names(self) -> str:
+        return "/".join(f"全部{c}" for c in self.BAG_CATEGORIES)
+
+    async def _sell_all_category(self, uid: str, cat: str) -> str:
+        """一键卖出某一分类下全部未锁定物品（穿戴中的装备不在背包里，天然不会被卖）。"""
+        async with self.p.db.transaction():
+            player = await self.p.db.get_player(uid)
+            if not player:
+                return "请先发送「修仙注册」踏入仙途。"
+            locked = await self._locked_set(uid)
+            if cat == "丹药":
+                source = dict(player.get_pills_inventory())
+            else:
+                source = {
+                    n: c for n, c in player.get_storage_ring_items().items()
+                    if self.p.ring_mgr.classify_item(n) == cat
+                }
+            sold: List[str] = []
+            skipped: List[str] = []
+            total = 0
+            for name, cnt in sorted(source.items()):
+                cnt = int(cnt or 0)
+                if cnt <= 0:
+                    continue
+                if name in locked:
+                    skipped.append(name)
+                    continue
+                unit = self._sell_unit_price(name)
+                if cat == "丹药":
+                    ok, _ = self.p.pill_mgr.remove_pill(player, name, cnt)
+                else:
+                    ok, _ = self.p.ring_mgr.remove_item(player, name, cnt)
+                if not ok:
+                    continue
+                total += unit * cnt
+                sold.append(f"• {name} ×{cnt}（单价 {unit:,}，计 {unit * cnt:,}）")
+            if not sold:
+                if skipped:
+                    return f"背包里的{cat}都已锁定（{'、'.join(skipped)}），如需出售请先「修仙解锁 <名>」。"
+                return f"背包里没有可出售的{cat}。"
+            player.gold += total
+            await self.p.db.update_player(player)
+        lines = [f"💰 【坊市回收 · 全部{cat}】售出 {len(sold)} 种", *sold, f"共得灵石 +{total:,}（当前灵石：{player.gold:,}）"]
+        if skipped:
+            lines.append(f"🔒 已跳过锁定：{'、'.join(skipped)}")
+        return "\n".join(lines)
 
     async def handle_gift(self, event):
         uid = str(event.get_sender_id())

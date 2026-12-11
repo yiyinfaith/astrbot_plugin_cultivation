@@ -310,7 +310,7 @@ class SpiritFarmProfile:
     steal_success_count: int = 0
     steal_fail_count: int = 0
     water_help_count: int = 0
-    # 通用物品锁（数据库沿用历史列名 locked_herbs）：锁住的物品不能出售、丢弃或赠送
+    # 通用物品锁（数据库沿用历史列名 locked_herbs）：锁住的物品不能出售或赠送
     locked_items: List[str] = field(default_factory=list)
 
 

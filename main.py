@@ -220,11 +220,6 @@ class CultivationPlugin(Star):
         async for r in self._guard(event, self.inventory_h.handle_storage_ring(event)):
             yield r
 
-    @filter.command("修仙丢弃")
-    async def cmd_discard(self, event: AstrMessageEvent):
-        async for r in self._guard(event, self.inventory_h.handle_discard(event)):
-            yield r
-
     @filter.command("修仙出售")
     async def cmd_sell_item(self, event: AstrMessageEvent):
         async for r in self._guard(event, self.inventory_h.handle_sell_item(event)):

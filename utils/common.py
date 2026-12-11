@@ -94,7 +94,7 @@ def parse_positive_int(text: Optional[str], default: int = 1, max_val: int = 999
 def parse_strict_positive_int(
     text: Optional[str], *, default: Optional[int] = 1, max_val: int = 99999
 ) -> Optional[int]:
-    """严格正整数解析（适用于购买/出售/丢弃/赠送/服丹/炼丹等变更资产的操作）：
+    """严格正整数解析（适用于购买/出售/赠送/服丹/炼丹等变更资产的操作）：
     未传参返回 default；传入 0、负数、非数字或超上限时返回 None 交由上层明确报错，绝不静默当 1 处理。
     """
     if text is None or not str(text).strip():
