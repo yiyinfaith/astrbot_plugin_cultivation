@@ -23,6 +23,10 @@ class RankingManager:
         self.equipment_manager = equipment_manager
         self.pill_manager = pill_manager
 
+    RANK_KINDS = frozenset({
+        "境界", "修为", "等级", "战力", "战斗", "power", "灵石", "财富", "gold", "偷菜", "灵田", "药园",
+    })
+
     async def get_ranking(self, kind: str = "境界", limit: int = 10) -> List[Dict[str, Any]]:
         k = kind.strip()
         if k in ("偷菜", "灵田", "药园"):

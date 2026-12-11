@@ -13,7 +13,7 @@ from ..core.pill_manager import PillManager
 from ..core.storage_ring_manager import StorageRingManager
 from ..data.database import DataBase
 from ..models import Player, UserStatus
-from ..utils.common import format_duration
+from ..utils.common import did_you_mean, format_duration
 
 # 推荐战力 = 一名无装备修士在地图准入境界时的基准战力（初始属性取中值 + 历次突破属性）
 _BASELINE_STATS = {
@@ -192,7 +192,11 @@ class AdventureManager:
             if map_query:
                 map_cfg = self.resolve_map(map_query)
                 if not map_cfg:
-                    return False, f"未找到历练地图「{map_query}」，发送「修仙历练」查看全部地图。"
+                    hint = did_you_mean(map_query, [m["name"] for m in self.maps])
+                    return False, (
+                        f"未找到历练地图「{map_query}」。{hint}\n"
+                        f"可填地图名或编号（1~{len(self.maps)}），发送「修仙历练」查看全部地图。"
+                    )
             else:
                 # 默认取当前境界可进入的最高级地图
                 unlocked = [m for m in self.maps if player.level_index >= int(m.get("required_level", 0))]

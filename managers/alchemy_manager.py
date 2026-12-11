@@ -11,6 +11,7 @@ from ..core.pill_manager import PillManager
 from ..core.storage_ring_manager import StorageRingManager
 from ..data.database import DataBase
 from ..models import Player
+from ..utils.common import did_you_mean
 
 
 class AlchemyManager:
@@ -33,11 +34,23 @@ class AlchemyManager:
         if not recipes:
             return "当前暂无可用丹方。"
         flt = ""
+        picked = []
         for t in (arg or "").split():
             if t in ("可炼", "可炼制", "已解锁"):
                 flt = "可炼"
             elif t in ("破境", "突破", "破境丹"):
                 flt = "破境"
+            else:
+                r = self._find_recipe(t)
+                if not r:
+                    hint = did_you_mean(t, [x["name"] for x in recipes])
+                    return (
+                        f"没有「{t}」这个丹方或筛选。{hint}\n"
+                        "用法：修仙丹方（全部）｜修仙丹方 可炼｜修仙丹方 破境｜修仙丹方 <丹药名或编号>"
+                    )
+                picked.append(r)
+        if picked:
+            recipes = picked
         if flt == "可炼":
             recipes = [r for r in recipes if player.level_index >= int(r.get("level_required", 0))]
         elif flt == "破境":
@@ -47,7 +60,7 @@ class AlchemyManager:
             return "没有符合条件的丹方。"
         title = {"可炼": "（可炼制）", "破境": "（破境丹）"}.get(flt, "")
         lines = [f"🔥 【丹道配方一览{title}】共 {len(recipes)} 张",
-                 "用法：修仙炼丹 <丹药名或编号> [次数]｜修仙丹方 [可炼|破境] 只看能炼的/破境丹", ""]
+                 "用法：修仙炼丹 <丹药名或编号> [次数]｜修仙丹方 [可炼|破境|丹药名]", ""]
         for r in recipes:
             req_lv = int(r.get("level_required", 0))
             req_name = self.config_manager.get_level_name(req_lv, player.cultivation_type)
@@ -90,7 +103,12 @@ class AlchemyManager:
                 return False, "请先发送「修仙注册」踏入仙途。"
             recipe = self._find_recipe(recipe_query)
             if not recipe:
-                return False, f"未找到丹方「{recipe_query}」，请发送「修仙物品信息 丹方」查看。"
+                total = len(self.config_manager.alchemy_recipes)
+                hint = did_you_mean(recipe_query, [r["name"] for r in self.config_manager.alchemy_recipes])
+                return False, (
+                    f"未找到丹方「{recipe_query}」。{hint}\n"
+                    f"可填丹药名或丹方编号（1~{total}），发送「修仙丹方」查看全部丹方。"
+                )
 
             req_lv = int(recipe.get("level_required", 0))
             if player.level_index < req_lv:

@@ -103,6 +103,11 @@ class GameplayHandlers:
                 yield r
             return
         target_id = extract_target_user_id(event, args)
+        if args and not target_id:
+            yield event.plain_result(
+                f"没有「{sub}」这个操作。用法：修仙灵田（看自家）｜修仙灵田 @道友｜修仙灵田 开垦｜修仙灵田 改良"
+            )
+            return
         owner_id = str(target_id or uid)
         is_self = owner_id == uid
 
@@ -159,6 +164,9 @@ class GameplayHandlers:
         uid = str(event.get_sender_id())
         args = get_command_args(event)
         target_id = extract_target_user_id(event, args)
+        if args and not target_id:
+            yield event.plain_result("用法：修仙除虫（清自家药园）｜修仙除虫 @道友（帮群友除虫）")
+            return
         owner_id = str(target_id or uid)
         ok, msg = await self.p.farm_mgr.clear_pests(uid, target_id)
         async for r in self._reply_with_farm_image(event, msg, owner_id if ok else None):
@@ -231,4 +239,7 @@ class GameplayHandlers:
     async def handle_ranking(self, event):
         args = get_command_args(event)
         kind = args[0] if args else "境界"
+        if kind not in self.p.ranking_mgr.RANK_KINDS:
+            yield event.plain_result(f"没有「{kind}」榜。可选：修仙排行 境界 / 战力 / 灵石 / 偷菜")
+            return
         yield event.plain_result(await self.p.ranking_mgr.format_ranking_text(kind))

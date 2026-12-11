@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import datetime
+import difflib
 import re
-from typing import Any, List, Optional
+from typing import Any, Iterable, List, Optional
 
 try:
     from astrbot.api.message_components import At
@@ -107,3 +108,22 @@ def parse_strict_positive_int(
     if v < 1 or v > max_val:
         return None
     return v
+
+
+def suggest_names(query: str, names: Iterable[Any], limit: int = 8) -> List[str]:
+    """按名称给出候选：先找互相包含的，找不到再按相似度挑，去重保序。"""
+    q = (query or "").strip().lower()
+    if not q:
+        return []
+    pool = list(dict.fromkeys(str(n) for n in names if n))
+    hits = [n for n in pool if q in n.lower() or (len(n) >= 2 and n.lower() in q)]
+    if not hits:
+        lowered = {n.lower(): n for n in pool}
+        hits = [lowered[m] for m in difflib.get_close_matches(q, list(lowered), n=limit, cutoff=0.5)]
+    return hits[:limit]
+
+
+def did_you_mean(query: str, names: Iterable[Any], limit: int = 8) -> str:
+    """有候选时返回「你要找的是不是：a、b？」，否则返回空串。"""
+    cands = suggest_names(query, names, limit)
+    return f"你要找的是不是：{'、'.join(cands)}？" if cands else ""

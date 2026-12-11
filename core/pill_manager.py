@@ -233,7 +233,16 @@ class PillManager:
         """校验并真实消耗一枚破境丹，返回 (成功, 提示, 成功率加成, 丹药封顶)。"""
         pill = self.config_manager.get_pill_by_name(pill_name)
         if not pill or pill.get("subtype") != "breakthrough":
-            return False, f"「{pill_name}」不是破境丹。", 0.0, 0.95
+            head = f"「{pill_name}」不是破境丹。" if pill else f"未找到丹药「{pill_name}」。"
+            held = [
+                n for n in player.get_pills_inventory()
+                if (self.config_manager.get_pill_by_name(n) or {}).get("subtype") == "breakthrough"
+            ]
+            tail = (
+                f"你持有的破境丹：{'、'.join(held)}" if held
+                else "你还没有破境丹，可发送「修仙丹方 破境」查看破境丹丹方。"
+            )
+            return False, head + tail, 0.0, 0.95
         if not self.has_pill(player, pill_name, 1):
             return False, f"你的背包中没有「{pill_name}」，无法服用破境！", 0.0, 0.95
         target_lv = pill.get("target_level_index")

@@ -7,10 +7,12 @@ from typing import TYPE_CHECKING, Dict, List
 
 from ..core.shop_manager import PAVILIONS
 from ..utils.common import (
+    did_you_mean,
     extract_target_user_id,
     format_duration,
     get_command_args,
     parse_strict_positive_int,
+    suggest_names,
     today_str,
 )
 
@@ -67,7 +69,7 @@ class InventoryHandlers:
                 elif cm.resolve_item_name(name):
                     ok, msg = False, f"「{name}」是炼丹材料，不能直接使用，发送「修仙丹方」查看用途。"
                 else:
-                    ok, msg = False, f"未找到物品「{name}」，可发送「修仙背包」查看持有物品。"
+                    ok, msg = False, self._unknown_item_msg(name, player)
                 if ok:
                     await self.p.db.update_player(player)
         yield event.plain_result(msg)
@@ -143,7 +145,9 @@ class InventoryHandlers:
             else:
                 sid = self.SHOP_SECTION_ALIASES.get(args[0])
                 if not sid:
-                    yield event.plain_result("用法：修仙商店 [丹药|兵器|百宝|种子]（不填则查看全部货架）")
+                    yield event.plain_result(
+                        f"没有「{args[0]}」这个分区。可选：修仙商店 丹药 / 兵器 / 百宝 / 种子（不填则查看全部货架）"
+                    )
                     return
                 shop_ids, want_seed = [sid], False
         else:
@@ -240,7 +244,10 @@ class InventoryHandlers:
                 )
                 return
             else:
-                yield event.plain_result(f"未查询到物品「{query}」的典籍记录。")
+                hint = did_you_mean(query, cm.all_item_names())
+                yield event.plain_result(
+                    f"未查询到物品「{query}」。" + (hint or "可在「修仙商店」「修仙背包」「修仙丹方」里查看物品名称。")
+                )
                 return
 
         uid = str(event.get_sender_id())
@@ -356,7 +363,7 @@ class InventoryHandlers:
                     if name in locked:
                         msg = f"【{name}】已经锁定。"
                     elif owned <= 0 and not self.p.config_manager.resolve_item_name(name):
-                        msg = f"未找到物品「{raw_name}」，无法锁定。"
+                        msg = self._unknown_item_msg(raw_name, player)
                     else:
                         locked.append(name)
                         profile.locked_items = locked
@@ -364,7 +371,9 @@ class InventoryHandlers:
                         herb_note = "，一键出售也会跳过它" if self.p.config_manager.get_herb_info(name) else ""
                         msg = f"🔒 已锁定【{name}】：不会被出售或赠送{herb_note}。"
                 elif name not in locked:
-                    msg = f"【{name}】并未锁定。"
+                    msg = f"【{name}】并未锁定。" + (
+                        f"当前已锁定：{'、'.join(locked)}" if locked else "你目前没有锁定任何物品。"
+                    )
                 else:
                     locked.remove(name)
                     profile.locked_items = locked
@@ -391,6 +400,18 @@ class InventoryHandlers:
             min_buy = max(10, int(ref_price * st.shop_discount_min))
             price = min(price, min_buy - 1)
         return max(0, price)
+
+    def _unknown_item_msg(self, query: str, player=None, selling: bool = False) -> str:
+        """未知物品的友好提示：分类名提示一键出售，其余优先从持有物品里找相近的名字。"""
+        if selling and query in self.BAG_CATEGORIES:
+            return f"「{query}」是种类名。一键卖出这一类请发送「修仙出售 全部{query}」。"
+        held = []
+        if player:
+            held = list(player.get_storage_ring_items()) + list(player.get_pills_inventory())
+        cands = suggest_names(query, held) or suggest_names(query, self.p.config_manager.all_item_names())
+        if cands:
+            return f"未找到物品「{query}」。你要找的是不是：{'、'.join(cands)}？"
+        return f"未找到物品「{query}」，可发送「修仙背包」查看持有物品。"
 
     def _worn_hint(self, player, name: str) -> str:
         if name in (player.weapon, player.armor, player.main_technique) or name in player.get_techniques_list():
@@ -447,7 +468,11 @@ class InventoryHandlers:
         if filt:
             title = f"🎒 【{player.user_name}的背包 · {filt}】共 {len(entries)} 种"
             if not entries:
-                yield event.plain_result(f"{title}\n背包里没有{'该类' if filt in self.BAG_CATEGORIES else '匹配'}物品。")
+                tip = (
+                    "背包里没有该类物品。" if filt in self.BAG_CATEGORIES
+                    else f"背包里没有名称含「{filt}」的物品。可按分类筛选：{'/'.join(self.BAG_CATEGORIES)}，或换个关键词。"
+                )
+                yield event.plain_result(f"{title}\n{tip}")
                 return
             lines = [title]
             for cat, name, cnt in entries:
@@ -510,23 +535,20 @@ class InventoryHandlers:
         raw_cnt = args[1] if len(args) > 1 else None
 
         if item_name.startswith("全部"):
-            cat = item_name[2:].strip() or (args[1].strip() if len(args) > 1 else "")
+            cat = item_name[2:].strip()
+            if not cat and len(args) > 1:
+                extra = args[1].strip()
+                tail = "" if extra in self.BAG_CATEGORIES else f"\n可选：{self._sell_all_names()}"
+                yield event.plain_result(f"「全部」和种类之间不要加空格，请发送「修仙出售 全部{extra}」。{tail}")
+                return
             if cat not in self.BAG_CATEGORIES:
+                head = "请写明要一键出售的种类，例如「修仙出售 全部灵草」。" if not cat else f"没有「{cat}」这个种类。"
                 yield event.plain_result(
-                    f"请写明要一键出售的种类，例如「修仙出售 全部灵草」。\n可选：{self._sell_all_names()}\n"
+                    f"{head}\n可选：{self._sell_all_names()}\n"
                     "已锁定的物品会自动跳过，穿戴中的装备不会被卖。"
                 )
                 return
             yield event.plain_result(await self._sell_all_category(uid, cat))
-            return
-
-        if self.p.config_manager.get_herb_info(item_name):
-            cnt_opt = parse_strict_positive_int(raw_cnt, default=None, max_val=9999)
-            if raw_cnt is not None and cnt_opt is None:
-                yield event.plain_result("出售数量必须为 1~9999 之间的正整数。")
-                return
-            _, msg = await self.p.farm_mgr.sell_herb(uid, item_name, cnt_opt)
-            yield event.plain_result(msg)
             return
 
         cnt = parse_strict_positive_int(raw_cnt, default=1, max_val=9999)
@@ -549,8 +571,9 @@ class InventoryHandlers:
                 )
                 if have < cnt:
                     hint = "" if have > 0 or is_pill else self._worn_hint(player, item_name)
-                    where = "丹药背包" if is_pill else "背包"
-                    reply = hint or f"{where}中【{item_name}】不足（当前 {have}，欲售 {cnt}）。"
+                    if not hint and have <= 0 and not self.p.config_manager.resolve_item_name(item_name):
+                        hint = self._unknown_item_msg(item_name, player, selling=True)
+                    reply = hint or f"背包中【{item_name}】不足（当前 {have}，欲售 {cnt}）。"
                 else:
                     unit_price = self._sell_unit_price(item_name)
                     gain = unit_price * cnt
@@ -643,6 +666,10 @@ class InventoryHandlers:
                 reply = "请先发送「修仙注册」踏入仙途。"
             elif not receiver:
                 reply = "对方尚未入道，无法赠送。"
+            elif not self.p.config_manager.resolve_item_name(item_name) and not (
+                self.p.ring_mgr.get_item_count(sender, item_name) or sender.get_pills_inventory().get(item_name)
+            ):
+                reply = self._unknown_item_msg(item_name, sender)
             elif item_name in await self._locked_set(uid):
                 reply = f"【{item_name}】已锁定，无法赠送。如需赠送请先「修仙解锁 {item_name}」。"
             elif sender.level_index < self.p.settings.gift_min_level:
@@ -706,7 +733,12 @@ class InventoryHandlers:
         pill_name = clean_args[0]
         pill = self.p.config_manager.get_pill_by_name(pill_name)
         if not pill or pill.get("subtype") not in DEBUFF_SUBTYPES:
-            yield event.plain_result(f"「{pill_name}」不是毒丹，无法施毒。")
+            cm = self.p.config_manager
+            poisons = [
+                n for n in cm.all_item_names()
+                if (cm.get_pill_by_name(n) or {}).get("subtype") in DEBUFF_SUBTYPES
+            ]
+            yield event.plain_result(f"「{pill_name}」不是毒丹，无法施毒。可用的毒丹：{'、'.join(poisons)}")
             return
 
         async with self.p.db.transaction():

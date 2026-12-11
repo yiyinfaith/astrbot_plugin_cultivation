@@ -12,7 +12,7 @@ from ..core.game_settings import GameSettings
 from ..core.storage_ring_manager import StorageRingManager
 from ..data.database import DataBase
 from ..models import Player, SpiritFarmPlot, SpiritFarmProfile
-from ..utils.common import format_duration, today_str
+from ..utils.common import did_you_mean, format_duration, today_str
 
 if TYPE_CHECKING:
     from ..core.cultivation_manager import CultivationManager
@@ -241,6 +241,10 @@ class SpiritFarmManager:
                 lines.append(f"[{idx}号] 🌱 {pv['herb_name']} 剩 {format_duration(pv['remaining_seconds'])}{pest_s}")
         return "\n".join(lines)
 
+    def _seed_hint(self, query: str) -> str:
+        names = [s.get("seed_name") for s in self.cfg.get("seeds", [])] + [s.get("herb_name") for s in self.cfg.get("seeds", [])]
+        return did_you_mean(query, names) or "请发送「修仙商店 种子」查看种子目录。"
+
     async def buy_seed(self, user_id: str, seed_query: str, count: int = 1) -> Tuple[bool, str]:
         count = max(1, min(999, int(count)))
         async with self.db.transaction():
@@ -249,7 +253,7 @@ class SpiritFarmManager:
                 return False, "请先发送「修仙注册」踏入仙途。"
             seed = self.config_manager.get_seed_by_name(seed_query)
             if not seed:
-                return False, f"未找到种子「{seed_query}」，请发送「修仙商店 种子」查看目录。"
+                return False, f"未找到种子「{seed_query}」。{self._seed_hint(seed_query)}"
             req_lv = int(seed.get("required_level", 0))
             if player.level_index < req_lv:
                 need = self.config_manager.get_level_name(req_lv, player.cultivation_type)
@@ -277,7 +281,7 @@ class SpiritFarmManager:
                 return False, "请先发送「修仙注册」踏入仙途。"
             seed = self.config_manager.get_seed_by_name(seed_query)
             if not seed:
-                return False, f"未找到种子「{seed_query}」，请发送「修仙商店 种子」查看目录。"
+                return False, f"未找到种子「{seed_query}」。{self._seed_hint(seed_query)}"
 
             seed_name = seed["seed_name"]
             have = self.ring_manager.get_item_count(player, seed_name)
@@ -746,34 +750,4 @@ class SpiritFarmManager:
             return (
                 True,
                 f"🍃 服下【{herb_name}】x{count}，清新药力汇入经脉！\n修为 +{exp_gain:,}（当前修为：{player.experience:,}）{bonus_note}",
-            )
-
-    async def sell_herb(
-        self, user_id: str, herb_query: str, count: Optional[int] = None
-    ) -> Tuple[bool, str]:
-        async with self.db.transaction():
-            player = await self.db.get_player(user_id)
-            if not player:
-                return False, "请先发送「修仙注册」踏入仙途。"
-            profile = await self.db.get_or_create_farm_profile(user_id, self.initial_plots)
-            locked_set = set(profile.locked_items)
-            items = player.get_storage_ring_items()
-
-            info = self.config_manager.get_herb_info(herb_query)
-            if not info:
-                return False, f"「{herb_query}」不是灵田灵草，若想一键卖出全部灵草请发送「修仙出售 全部灵草」。"
-            hname = info["name"]
-            if hname in locked_set:
-                return False, f"【{hname}】已锁定，请先发送「修仙解锁 {hname}」后再出售。"
-            have = items.get(hname, 0)
-            if have <= 0:
-                return False, f"背包中没有【{hname}】。"
-            sell_cnt = have if count is None else min(have, max(1, int(count)))
-            gain = int(info["sell_price"]) * sell_cnt
-            self.ring_manager.remove_item(player, hname, sell_cnt)
-            player.gold += gain
-            await self.db.update_player(player)
-            return (
-                True,
-                f"💰 在坊市售出【{hname}】x{sell_cnt}，获利 +{gain:,} 灵石（当前灵石：{player.gold:,}）。",
             )

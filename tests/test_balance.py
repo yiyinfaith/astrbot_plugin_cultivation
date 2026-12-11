@@ -285,16 +285,73 @@ class BalanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(items.get("青铜剑"), 1)
         self.assertEqual(after.get_pills_inventory().get("炼气丹"), 3)
 
-        # 丹药分类（也支持「全部 丹药」中间带空格）
+        # 「全部」与种类之间加空格不卖，只提示正确写法
         r = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("sa1", "修仙出售 全部 丹药")))
+        self.assertIn("不要加空格", r[0])
+        self.assertEqual((await self.plugin.db.get_player("sa1")).get_pills_inventory().get("炼气丹"), 3)
+        r = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("sa1", "修仙出售 全部丹药")))
         self.assertIn("炼气丹 ×3", r[0])
         self.assertNotIn("炼气丹", (await self.plugin.db.get_player("sa1")).get_pills_inventory())
         r = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("sa1", "修仙出售 全部丹药")))
         self.assertIn("没有可出售的丹药", r[0])
 
+        # 单卖灵草不写数量只卖 1 个
+        p = await self.plugin.db.get_player("sa1")
+        self.plugin.ring_mgr.add_item(p, "青灵草", 3)
+        await self.plugin.db.update_player(p)
+        r = await run_cmd(self.plugin.cmd_sell_item(FakeEvent("sa1", "修仙出售 青灵草")))
+        self.assertIn("x1", r[0])
+        self.assertEqual((await self.plugin.db.get_player("sa1")).get_storage_ring_items().get("青灵草"), 2)
+
         # 背包分类页给出估值与一键卖命令
         r = await run_cmd(self.plugin.cmd_storage_ring(FakeEvent("sa1", "修仙背包 兵器")))
         self.assertIn("修仙出售 全部兵器", r[0])
+
+    async def test_friendly_hints_for_wrong_input(self):
+        await self._new("h1")
+        await self._new("h2")
+
+        async def say(cmd, text, **kw):
+            return (await run_cmd(cmd(FakeEvent("h1", text, **kw))))[0]
+
+        pl = self.plugin
+        self.assertIn("青灵草", await say(pl.cmd_use, "修仙使用 青灵"))
+        self.assertIn("炼气丹", await say(pl.cmd_item_info, "修仙物品信息 炼器丹"))
+        self.assertIn("青铜剑", await say(pl.cmd_buy, "修仙购买 青铜"))
+        from astrbot_plugin_cultivation.core.shop_manager import PAVILIONS
+
+        on_shelf = set()
+        async with pl.db.transaction():
+            for sid in PAVILIONS:
+                on_shelf |= {e["name"] for e in (await pl.shop_mgr.get_or_refresh_pavilion(sid))[1]}
+        cm = pl.config_manager
+        missing = next(
+            n for n in cm.all_item_names()
+            if n not in on_shelf and not cm.get_herb_info(n) and not cm.get_seed_by_name(n)
+        )
+        self.assertIn("不在货架上", await say(pl.cmd_buy, f"修仙购买 {missing}"))
+        self.assertIn("全部灵草", await say(pl.cmd_sell_item, "修仙出售 灵草"))
+        self.assertIn("不要加空格", await say(pl.cmd_sell_item, "修仙出售 全部 灵草"))
+        self.assertIn("可选", await say(pl.cmd_sell_item, "修仙出售 全部宝贝"))
+        self.assertIn("青灵草", await say(pl.cmd_sell_item, "修仙出售 青灵"))
+        self.assertIn("没有锁定任何物品", await say(pl.cmd_unlock_item, "修仙解锁 青灵草"))
+        self.assertIn("可炼", await say(pl.cmd_recipes, "修仙丹方 乱写"))
+        self.assertIn("共 1 张", await say(pl.cmd_recipes, "修仙丹方 炼气丹"))
+        self.assertIn("炼气丹", await say(pl.cmd_craft, "修仙炼丹 炼气"))
+        self.assertIn("1~", await say(pl.cmd_craft, "修仙炼丹 999"))
+        self.assertIn("丹药 / 兵器", await say(pl.cmd_shop, "修仙商店 乱写"))
+        self.assertIn("境界 / 战力", await say(pl.cmd_ranking, "修仙排行 乱写"))
+        self.assertIn("开垦", await say(pl.cmd_farm_view, "修仙灵田 乱写"))
+        self.assertIn("@道友", await say(pl.cmd_clear_pests, "修仙除虫 乱写"))
+        self.assertIn("青灵草种", await say(pl.cmd_plant, "修仙种植 青灵"))
+        self.assertIn("编号", await say(pl.cmd_adventure, "修仙历练 乱写"))
+        self.assertIn("虚弱丹", await say(pl.cmd_poison, "修仙施毒 炼气丹", at_ids=["h2"]))
+        p = await pl.db.get_player("h1")
+        p.experience = 10**9
+        await pl.db.update_player(p)
+        self.assertIn("破境丹", await say(pl.cmd_breakthrough, "修仙突破 乱写丹"))
+        # 乱写的词不应被硬凑出不相干的候选
+        self.assertNotIn("你要找的是不是", await say(pl.cmd_item_info, "修仙物品信息 乱写"))
 
     async def test_unified_use_buy_backpack_and_status(self):
         await self._new("us1")

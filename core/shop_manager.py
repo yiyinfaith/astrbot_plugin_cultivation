@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from ..config_manager import ConfigManager
 from ..data.database import DataBase
 from ..models import Player
+from ..utils.common import did_you_mean
 from .game_settings import GameSettings
 from .pill_manager import PillManager
 from .storage_ring_manager import StorageRingManager
@@ -202,7 +203,14 @@ class ShopManager:
                     break
 
             if not target_entry or not found_shop_id:
-                return False, f"商店当前货架中没有「{item_name}」，可发送「修仙商店」查看。"
+                cm = self.config_manager
+                if cm.resolve_item_name(item_name):
+                    return False, (
+                        f"「{item_name}」现在不在货架上（货架每 {self.settings.shop_refresh_hours} 小时刷新，"
+                        "有些物品只能靠历练或炼丹获得），可发送「修仙商店」查看当前货架。"
+                    )
+                hint = did_you_mean(item_name, cm.all_item_names())
+                return False, f"商店里没有「{item_name}」这件物品。{hint or '可发送「修仙商店」查看当前货架。'}"
 
             stock = int(target_entry.get("stock", 0))
             if stock < count:
