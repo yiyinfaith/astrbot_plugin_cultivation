@@ -20,6 +20,15 @@ from astrbot_plugin_cultivation.core.game_settings import GameSettings
 
 
 class CommandAndPanelStaticTests(unittest.TestCase):
+    def test_commands_all_have_description(self):
+        """全局帮助图的小字取自指令函数的 docstring，缺失就只剩指令名。"""
+        src = (PLUGIN_ROOT / "main.py").read_text(encoding="utf-8")
+        names = re.findall(r'@filter\.command\("([^"]+)"', src)
+        documented = re.findall(
+            r'@filter\.command\("([^"]+)"[^\n]*\n    async def [^\n]*\n        """[^"\n]+"""', src
+        )
+        self.assertEqual(names, documented)
+
     def test_commands_all_prefixed_and_clean(self):
         src = (PLUGIN_ROOT / "main.py").read_text(encoding="utf-8")
         self.assertIsNone(re.search(r"^\s*@register\b", src, re.M), "禁止使用已废弃的 @register 装饰器")

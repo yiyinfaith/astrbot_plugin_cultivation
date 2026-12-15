@@ -133,46 +133,55 @@ class CultivationPlugin(Star):
 
     @filter.command("修仙帮助", alias={"修仙菜单", "修仙指令"})
     async def cmd_help(self, event: AstrMessageEvent):
+        """查看修仙世界全部指令的帮助图"""
         async for r in self._guard(event, self.player_h.handle_help(event)):
             yield r
 
     @filter.command("修仙注册")
     async def cmd_register(self, event: AstrMessageEvent):
+        """踏入仙途，随机灵根并获赠灵田与种子（道号默认取昵称）"""
         async for r in self._guard(event, self.player_h.handle_register(event)):
             yield r
 
     @filter.command("修仙状态")
     async def cmd_status(self, event: AstrMessageEvent):
+        """查看境界、修为、装备、灵石、增益、今日次数与冷却"""
         async for r in self._guard(event, self.player_h.handle_status(event)):
             yield r
 
     @filter.command("修仙签到")
     async def cmd_check_in(self, event: AstrMessageEvent):
+        """每日签到，领取灵石与修为"""
         async for r in self._guard(event, self.player_h.handle_check_in(event)):
             yield r
 
     @filter.command("修仙改名")
     async def cmd_rename(self, event: AstrMessageEvent):
+        """修改道号。用法：修仙改名 <新道号>"""
         async for r in self._guard(event, self.player_h.handle_rename(event)):
             yield r
 
     @filter.command("修仙闭关")
     async def cmd_start_cultivation(self, event: AstrMessageEvent):
+        """开始闭关，挂机积累修为"""
         async for r in self._guard(event, self.player_h.handle_start_cultivation(event)):
             yield r
 
     @filter.command("修仙出关")
     async def cmd_end_cultivation(self, event: AstrMessageEvent):
+        """结束闭关并结算修为"""
         async for r in self._guard(event, self.player_h.handle_end_cultivation(event)):
             yield r
 
     @filter.command("修仙飞升")
     async def cmd_ascend(self, event: AstrMessageEvent):
+        """登顶圆满后转世重修，保留物品并获永久属性加成"""
         async for r in self._guard(event, self.player_h.handle_ascend(event)):
             yield r
 
     @filter.command("修仙突破")
     async def cmd_breakthrough(self, event: AstrMessageEvent):
+        """尝试突破当前境界，可服破境丹提高成功率。用法：修仙突破 [破境丹名]"""
         async for r in self._guard(event, self.player_h.handle_breakthrough(event)):
             yield r
 
@@ -180,21 +189,25 @@ class CultivationPlugin(Star):
 
     @filter.command("修仙使用")
     async def cmd_use(self, event: AstrMessageEvent):
+        """服用丹药、穿戴装备、更换背包、吃灵草或播种。用法：修仙使用 <名> [数量]"""
         async for r in self._guard(event, self.inventory_h.handle_use(event)):
             yield r
 
     @filter.command("修仙卸下")
     async def cmd_unequip(self, event: AstrMessageEvent):
+        """卸下装备放回背包。用法：修仙卸下 <部位|名>"""
         async for r in self._guard(event, self.inventory_h.handle_unequip(event)):
             yield r
 
     @filter.command("修仙丹方")
     async def cmd_recipes(self, event: AstrMessageEvent):
+        """查看丹方与所需材料。用法：修仙丹方 [可炼|破境|丹药名]"""
         async for r in self._guard(event, self.inventory_h.handle_recipes(event)):
             yield r
 
     @filter.command("修仙炼丹")
     async def cmd_craft(self, event: AstrMessageEvent):
+        """消耗材料与灵石炼制丹药。用法：修仙炼丹 <丹药名|编号> [次数]"""
         async for r in self._guard(event, self.inventory_h.handle_craft(event)):
             yield r
 
@@ -202,41 +215,49 @@ class CultivationPlugin(Star):
 
     @filter.command("修仙商店")
     async def cmd_shop(self, event: AstrMessageEvent):
+        """查看商店货架与价格。用法：修仙商店 [丹药|兵器|百宝|种子]"""
         async for r in self._guard(event, self.inventory_h.handle_shop(event)):
             yield r
 
     @filter.command("修仙购买")
     async def cmd_buy(self, event: AstrMessageEvent):
+        """购买商店货物或灵草种子。用法：修仙购买 <名> [数量]"""
         async for r in self._guard(event, self.inventory_h.handle_buy(event)):
             yield r
 
     @filter.command("修仙物品信息")
     async def cmd_item_info(self, event: AstrMessageEvent):
+        """查询任意物品的效果、回收价与持有数。用法：修仙物品信息 <名>"""
         async for r in self._guard(event, self.inventory_h.handle_item_info(event)):
             yield r
 
     @filter.command("修仙背包")
     async def cmd_storage_ring(self, event: AstrMessageEvent):
+        """查看背包物品与可回收灵石。用法：修仙背包 [分类|关键词]"""
         async for r in self._guard(event, self.inventory_h.handle_storage_ring(event)):
             yield r
 
     @filter.command("修仙出售")
     async def cmd_sell_item(self, event: AstrMessageEvent):
+        """出售物品，不写数量只卖 1 个。用法：修仙出售 <名> [数量]，或 修仙出售 全部灵草"""
         async for r in self._guard(event, self.inventory_h.handle_sell_item(event)):
             yield r
 
     @filter.command("修仙锁定")
     async def cmd_lock_item(self, event: AstrMessageEvent):
+        """锁定物品，防止误卖误送；不填名查看已锁定列表。用法：修仙锁定 [名]"""
         async for r in self._guard(event, self.inventory_h.handle_lock_item(event)):
             yield r
 
     @filter.command("修仙解锁")
     async def cmd_unlock_item(self, event: AstrMessageEvent):
+        """解除物品锁定。用法：修仙解锁 <名>"""
         async for r in self._guard(event, self.inventory_h.handle_unlock_item(event)):
             yield r
 
     @filter.command("修仙赠送")
     async def cmd_gift(self, event: AstrMessageEvent):
+        """赠送物品给道友。用法：修仙赠送 @道友 <名> [数量]"""
         async for r in self._guard(event, self.inventory_h.handle_gift(event)):
             yield r
 
@@ -244,6 +265,7 @@ class CultivationPlugin(Star):
 
     @filter.command("修仙历练")
     async def cmd_adventure(self, event: AstrMessageEvent):
+        """查看地图、启程历练或结算收获。用法：修仙历练 [地图] [短途|中途|长途]，或 修仙历练 取消"""
         async for r in self._guard(event, self.gameplay_h.handle_adventure(event)):
             yield r
 
@@ -251,31 +273,37 @@ class CultivationPlugin(Star):
 
     @filter.command("修仙灵田")
     async def cmd_farm_view(self, event: AstrMessageEvent):
+        """查看自己或道友的灵田，可扩地升级。用法：修仙灵田 [@道友|开垦|改良]"""
         async for r in self._guard(event, self.gameplay_h.handle_farm_view(event)):
             yield r
 
     @filter.command("修仙种植")
     async def cmd_plant(self, event: AstrMessageEvent):
+        """在空闲地块播种灵草。用法：修仙种植 <名> [数量]"""
         async for r in self._guard(event, self.gameplay_h.handle_plant(event)):
             yield r
 
     @filter.command("修仙收获")
     async def cmd_harvest(self, event: AstrMessageEvent):
+        """一键除虫、收获成熟灵草并清理枯萎地块"""
         async for r in self._guard(event, self.gameplay_h.handle_harvest(event)):
             yield r
 
     @filter.command("修仙除虫")
     async def cmd_clear_pests(self, event: AstrMessageEvent):
+        """帮道友清除灵田害虫，获得答谢。用法：修仙除虫 @道友"""
         async for r in self._guard(event, self.gameplay_h.handle_clear_pests(event)):
             yield r
 
     @filter.command("修仙浇水")
     async def cmd_water(self, event: AstrMessageEvent):
+        """帮道友的灵草加速成熟，获得答谢。用法：修仙浇水 @道友"""
         async for r in self._guard(event, self.gameplay_h.handle_water(event)):
             yield r
 
     @filter.command("修仙偷菜")
     async def cmd_steal(self, event: AstrMessageEvent):
+        """偷取道友灵田里的成熟灵草，失败会被通报。用法：修仙偷菜 @道友"""
         async for r in self._guard(event, self.gameplay_h.handle_steal(event)):
             yield r
 
@@ -283,20 +311,24 @@ class CultivationPlugin(Star):
 
     @filter.command("修仙决斗")
     async def cmd_duel(self, event: AstrMessageEvent):
+        """与道友按战力切磋，败者损失修为与灵石。用法：修仙决斗 @道友"""
         async for r in self._guard(event, self.gameplay_h.handle_duel(event)):
             yield r
 
     @filter.command("修仙施毒")
     async def cmd_poison(self, event: AstrMessageEvent):
+        """对道友施放毒丹。用法：修仙施毒 @道友 <毒丹名>"""
         async for r in self._guard(event, self.inventory_h.handle_poison(event)):
             yield r
 
     @filter.command("修仙双修")
     async def cmd_dual_request(self, event: AstrMessageEvent):
+        """邀请道友双修，双方同得修为。用法：修仙双修 @道友，或 修仙双修 接受|拒绝"""
         async for r in self._guard(event, self.gameplay_h.handle_dual_request(event)):
             yield r
 
     @filter.command("修仙排行")
     async def cmd_ranking(self, event: AstrMessageEvent):
+        """查看全服排行榜。用法：修仙排行 [境界|战力|灵石|偷菜]"""
         async for r in self._guard(event, self.gameplay_h.handle_ranking(event)):
             yield r
