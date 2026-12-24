@@ -30,7 +30,7 @@ from .utils.forward import maybe_forward
 from .webui import CultivationAdminAPI
 
 PLUGIN_NAME = "astrbot_plugin_cultivation"
-PLUGIN_VERSION = "1.0.0"
+PLUGIN_VERSION = "1.0.2"
 
 
 class CultivationPlugin(Star):

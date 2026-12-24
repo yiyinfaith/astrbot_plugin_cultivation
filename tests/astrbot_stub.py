@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import importlib
-import logging
 import sys
 import types
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
+from unittest.mock import MagicMock
 
 
 class FakeAt:
@@ -111,7 +111,7 @@ def install_astrbot_stub(data_root: Path) -> None:
     web_mod = types.ModuleType("astrbot.api.web")
     comp_mod = types.ModuleType("astrbot.api.message_components")
 
-    api.logger = logging.getLogger("astrbot_test")
+    api.logger = MagicMock()
     api.AstrBotConfig = dict
 
     class _Filter:
